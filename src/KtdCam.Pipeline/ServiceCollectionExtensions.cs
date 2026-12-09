@@ -19,6 +19,8 @@ public static class ServiceCollectionExtensions
         s.AddSingleton<IPostProcessor, FanucPost>();
         s.AddSingleton<IGcodeValidator, FanucValidator>();
         s.AddSingleton<IAutoPlanner>(p => new KtdAutoPlanner(p.GetRequiredService<IGeometryKernel>()));
+        s.AddSingleton<ISimulator, KtdCam.Sim.SimpleSimulator>();
+        s.AddSingleton<IProjectStore, KtdCam.ProjectIO.JsonProjectStore>();
         s.AddSingleton<CamPipeline>();
         return s;
     }

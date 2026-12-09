@@ -3,6 +3,7 @@ using KtdCam.Core.Geometry;
 using KtdCam.Core.Model;
 using KtdCam.Core.Toolpaths;
 using KtdCam.Planning;
+using KtdCam.Post;
 
 namespace KtdCam.Pipeline;
 
@@ -77,7 +78,11 @@ public sealed class CamPipeline(IAutoPlanner planner, ISetupTransform transform,
             if (options != null) o = options with { ProgramNumber = n, ProgramName = $"{options.ProgramName} {setup.Name}".Trim() };
             var res = post.Post(job, setup, mine, tools, machine, o);
             issues.AddRange(res.Issues);
-            issues.AddRange(validator.Validate(res.Text, machine));
+            // Fanuc: H thật của từng dao (Tool.H = 0 → H = T) để kiểm khớp T↔H đúng với thư viện dao
+            IGcodeValidator v = validator is FanucValidator
+                ? new FanucValidator(tools.Tools.ToDictionary(t => t.Number, t => t.H != 0 ? t.H : t.Number))
+                : validator;
+            issues.AddRange(v.Validate(res.Text, machine));
             programs.Add(new NcProgram(setup.Id, o.ProgramNumber, $"O{o.ProgramNumber:0000}_{setup.Id}.{o.FileExtension.TrimStart('.')}", res.Text));
         }
 
