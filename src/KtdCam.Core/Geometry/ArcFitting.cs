@@ -1,0 +1,407 @@
+namespace KtdCam.Core.Geometry;
+
+/// <summary>Kết quả khớp đường tròn.</summary>
+public readonly record struct CircleFitResult(Point2D Center, double Radius, bool Ok);
+
+/// <summary>Khớp cung từ chuỗi điểm (Kasa + hiệu chỉnh Gauss-Newton, tham lam, biarc dự phòng).</summary>
+public static class ArcFitting
+{
+    public const double DefaultMaxRadius = 5000;
+
+    // ------------------------------------------------------------------ đường tròn
+
+    /// <summary>Khớp đường tròn bình phương tối thiểu đại số (Kasa), tuỳ chọn tinh chỉnh hình học bằng Gauss-Newton.</summary>
+    public static CircleFitResult FitCircle(IReadOnlyList<Point2D> pts, int from, int to, bool refine = true)
+    {
+        var k = Kasa(pts, from, to);
+        if (!k.Ok || !refine) return k;
+        return Refine(pts, from, to, k);
+    }
+
+    public static CircleFitResult FitCircle(IReadOnlyList<Point2D> pts, bool refine = true) =>
+        FitCircle(pts, 0, pts.Count - 1, refine);
+
+    private static CircleFitResult Kasa(IReadOnlyList<Point2D> pts, int from, int to)
+    {
+        int n = to - from + 1;
+        if (n < 3) return default;
+        double mx = 0, my = 0;
+        for (int i = from; i <= to; i++) { mx += pts[i].X; my += pts[i].Y; }
+        mx /= n; my /= n;
+        double suu = 0, svv = 0, suv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
+        for (int i = from; i <= to; i++)
+        {
+            double u = pts[i].X - mx, v = pts[i].Y - my;
+            double uu = u * u, vv = v * v;
+            suu += uu; svv += vv; suv += u * v;
+            suuu += uu * u; svvv += vv * v; suvv += u * vv; svuu += v * uu;
+        }
+        double det = suu * svv - suv * suv;
+        if (Math.Abs(det) < 1e-18 * Math.Max(1, suu * svv)) return default;
+        double b1 = 0.5 * (suuu + suvv), b2 = 0.5 * (svvv + svuu);
+        double uc = (b1 * svv - b2 * suv) / det;
+        double vc = (suu * b2 - suv * b1) / det;
+        double r2 = uc * uc + vc * vc + (suu + svv) / n;
+        if (r2 <= 0 || double.IsNaN(r2)) return default;
+        return new CircleFitResult(new Point2D(mx + uc, my + vc), Math.Sqrt(r2), true);
+    }
+
+    private static CircleFitResult Refine(IReadOnlyList<Point2D> pts, int from, int to, CircleFitResult start)
+    {
+        double cx = start.Center.X, cy = start.Center.Y, r = start.Radius;
+        for (int it = 0; it < 10; it++)
+        {
+            double a11 = 0, a12 = 0, a13 = 0, a22 = 0, a23 = 0, a33 = 0, g1 = 0, g2 = 0, g3 = 0;
+            for (int i = from; i <= to; i++)
+            {
+                double dx = pts[i].X - cx, dy = pts[i].Y - cy;
+                double d = Math.Sqrt(dx * dx + dy * dy);
+                if (d < 1e-15) continue;
+                double j1 = -dx / d, j2 = -dy / d, j3 = -1, res = d - r;
+                a11 += j1 * j1; a12 += j1 * j2; a13 += j1 * j3;
+                a22 += j2 * j2; a23 += j2 * j3; a33 += j3 * j3;
+                g1 += j1 * res; g2 += j2 * res; g3 += j3 * res;
+            }
+            double det = a11 * (a22 * a33 - a23 * a23) - a12 * (a12 * a33 - a23 * a13) + a13 * (a12 * a23 - a22 * a13);
+            if (Math.Abs(det) < 1e-20) break;
+            double s1 = -(g1 * (a22 * a33 - a23 * a23) - a12 * (g2 * a33 - a23 * g3) + a13 * (g2 * a23 - a22 * g3)) / det;
+            double s2 = -(a11 * (g2 * a33 - a23 * g3) - g1 * (a12 * a33 - a23 * a13) + a13 * (a12 * g3 - g2 * a13)) / det;
+            double s3 = -(a11 * (a22 * g3 - g2 * a23) - a12 * (a12 * g3 - g2 * a13) + g1 * (a12 * a23 - a22 * a13)) / det;
+            cx += s1; cy += s2; r += s3;
+            if (Math.Abs(s1) + Math.Abs(s2) + Math.Abs(s3) < 1e-13) break;
+        }
+        if (r <= 0 || double.IsNaN(r) || double.IsNaN(cx)) return start;
+        return new CircleFitResult(new Point2D(cx, cy), r, true);
+    }
+
+    // ------------------------------------------------------------------ khoảng cách điểm - đoạn
+
+    /// <summary>Khoảng cách từ điểm tới Segment (đoạn thẳng hoặc cung, tính tới điểm gần nhất trên đoạn).</summary>
+    public static double DistanceToSegment(Point2D p, Segment s)
+    {
+        if (s.Kind == SegmentKind.Line)
+        {
+            var d = GeoMath.Sub(s.End, s.Start);
+            double l2 = GeoMath.Dot(d, d);
+            if (l2 < Tol.Eps) return GeoMath.Dist(p, s.Start);
+            double t = Math.Clamp(GeoMath.Dot(GeoMath.Sub(p, s.Start), d) / l2, 0, 1);
+            return GeoMath.Dist(p, GeoMath.Lerp(s.Start, s.End, t));
+        }
+        double r = SegmentOps.Radius(s), sw = Math.Abs(SegmentOps.Sweep(s));
+        double a = GeoMath.AngleOf(GeoMath.Sub(p, s.Center));
+        double rel = s.Ccw ? GeoMath.NormalizeAngle(a - SegmentOps.StartAngle(s)) : GeoMath.NormalizeAngle(SegmentOps.StartAngle(s) - a);
+        if (rel <= sw) return Math.Abs(GeoMath.Dist(p, s.Center) - r);
+        return Math.Min(GeoMath.Dist(p, s.Start), GeoMath.Dist(p, s.End));
+    }
+
+    // ------------------------------------------------------------------ biarc
+
+    /// <summary>
+    /// Biarc nối P0 (tiếp tuyến t0) tới P1 (tiếp tuyến t1) — 2 cung tiếp tuyến nhau tại điểm nối.
+    /// Trả danh sách 1–2 Segment (suy biến thành Line khi cần); null nếu không dựng được.
+    /// </summary>
+    public static List<Segment>? Biarc(Point2D p0, Point2D t0, Point2D p1, Point2D t1)
+    {
+        t0 = GeoMath.Normalize(t0); t1 = GeoMath.Normalize(t1);
+        if (t0 == default || t1 == default) return null;
+        var v = GeoMath.Sub(p1, p0);
+        double vv = GeoMath.Dot(v, v);
+        if (vv < Tol.Eps) return null;
+        var t = GeoMath.Add(t0, t1);
+        double vt = GeoMath.Dot(v, t);
+        double k = 2 * (1 - GeoMath.Dot(t0, t1));
+        double d;
+        if (k < 1e-12)
+        {
+            if (Math.Abs(vt) < 1e-12) return null;
+            d = vv / (2 * vt);
+        }
+        else
+        {
+            double disc = vt * vt + k * vv;
+            if (disc < 0) return null;
+            d = (-vt + Math.Sqrt(disc)) / k;
+        }
+        if (d <= 0 || double.IsNaN(d)) return null;
+        var joint = GeoMath.Mul(GeoMath.Add(GeoMath.Add(p0, p1), GeoMath.Mul(GeoMath.Sub(t0, t1), d)), 0.5);
+
+        var a1 = ArcFromTangent(p0, t0, joint);
+        var a2 = ArcFromTangent(p1, GeoMath.Mul(t1, -1), joint); // dựng ngược từ P1 rồi đảo chiều
+        if (a1 == null || a2 == null) return null;
+        return new List<Segment> { a1, SegmentOps.Reverse(a2) };
+    }
+
+    /// <summary>Cung (hoặc Line) từ A với tiếp tuyến tA tới B.</summary>
+    private static Segment? ArcFromTangent(Point2D a, Point2D tA, Point2D b)
+    {
+        var chord = GeoMath.Sub(b, a);
+        var n = GeoMath.Perp(tA);
+        double vn = GeoMath.Dot(chord, n);
+        double len2 = GeoMath.Dot(chord, chord);
+        if (len2 < Tol.Eps) return null;
+        if (Math.Abs(vn) < 1e-12 * Math.Sqrt(len2)) return SegmentOps.Line(a, b);
+        double r = len2 / (2 * vn); // có dấu: >0 → tâm bên trái → CCW
+        var center = GeoMath.Add(a, GeoMath.Mul(n, r));
+        return SegmentOps.Arc(a, b, center, r > 0);
+    }
+
+    // ------------------------------------------------------------------ khớp cung tham lam
+
+    private const int ArcPatience = 12;
+    private const double CornerRad = 25.0 * Math.PI / 180.0;
+
+    /// <summary>
+    /// Khớp chuỗi điểm thành Contour gồm Line/Arc. Tham lam: tại mỗi điểm đầu chọn đoạn thẳng hoặc cung dài nhất mà mọi
+    /// điểm lệch ≤ tol (và dây cung giữa 2 điểm lệch ≤ tol), mỗi cung ≤ 180° và R ≤ maxRadius; không khớp được → Line.
+    /// Cung đủ dài mà 1 cung không bao nổi → thử biarc giữa 2 tiếp tuyến. Chuỗi kín (đầu≡cuối trong Tol.Chain) có thể được
+    /// quay điểm bắt đầu về góc nhọn đầu tiên (&gt;25°).
+    /// </summary>
+    public static Contour FitArcs(IReadOnlyList<Point2D> input, double tol = Tol.ArcFit, double maxRadius = DefaultMaxRadius,
+        string id = "fit", string layer = "")
+    {
+        var pts = new List<Point2D>(input.Count);
+        foreach (var p in input)
+            if (pts.Count == 0 || GeoMath.Dist(pts[^1], p) > Tol.Eps) pts.Add(p);
+
+        if (pts.Count < 2) return new Contour(id, Array.Empty<Segment>(), false, layer);
+
+        bool closed = pts.Count >= 4 && GeoMath.Dist(pts[0], pts[^1]) <= Tol.Chain;
+        if (closed)
+        {
+            pts[^1] = pts[0];
+            pts = RotateToCorner(pts);
+        }
+
+        var segs = new List<Segment>();
+        int n = pts.Count, i = 0;
+        while (i < n - 1)
+        {
+            int jl = LineReach(pts, i, tol);
+            int ja = ArcReach(pts, i, tol, maxRadius, out Segment? arc);
+            int jb = -1;
+            List<Segment>? bi = null;
+            int arcSpan = ja < 0 ? 0 : ja - i;
+            int minBi = Math.Max(8, arcSpan + arcSpan / 2 + 1);
+            if (n - 1 - i >= minBi && jl - i < minBi)
+                jb = BiarcReach(pts, i, minBi, tol, maxRadius, out bi);
+
+            if (jb > 0 && SingleCircleCovers(pts, i, jb, tol, maxRadius)) jb = -1; // cung tròn >180°: tách cung, không dùng biarc
+            if (jb > 0 && bi != null && jb > ja && jb > jl)
+            {
+                segs.AddRange(bi);
+                i = jb;
+            }
+            else if (ja > jl && arc != null)
+            {
+                segs.Add(arc);
+                i = ja;
+            }
+            else
+            {
+                segs.Add(SegmentOps.Line(pts[i], pts[jl]));
+                i = jl;
+            }
+        }
+
+        segs = AbsorbTinyLines(segs, tol, closed);
+        if (closed) segs = MergeWrapArcs(segs, tol);
+        return new Contour(id, segs, closed, layer);
+    }
+
+    /// <summary>Một đường tròn duy nhất phủ mọi điểm i..j trong tol (không xét giới hạn 180°).</summary>
+    private static bool SingleCircleCovers(List<Point2D> pts, int i, int j, double tol, double maxRadius)
+    {
+        var fit = Kasa(pts, i, j);
+        if (!fit.Ok || fit.Radius > maxRadius) return false;
+        for (int k = i; k <= j; k++)
+            if (Math.Abs(GeoMath.Dist(pts[k], fit.Center) - fit.Radius) > tol) return false;
+        return true;
+    }
+
+    private static List<Point2D> RotateToCorner(List<Point2D> pts)
+    {
+        int n = pts.Count - 1; // đỉnh phân biệt 0..n-1
+        double best = CornerRad;
+        int bi = -1;
+        for (int i = 0; i < n; i++)
+        {
+            var prev = pts[(i + n - 1) % n];
+            var next = pts[(i + 1) % n];
+            var d1 = GeoMath.Sub(pts[i], prev);
+            var d2 = GeoMath.Sub(next, pts[i]);
+            double turn = Math.Abs(Math.Atan2(GeoMath.Cross(d1, d2), GeoMath.Dot(d1, d2)));
+            if (turn > best) { best = turn; bi = i; }
+        }
+        if (bi <= 0) return pts;
+        var res = new List<Point2D>(pts.Count);
+        for (int k = 0; k < n; k++) res.Add(pts[(bi + k) % n]);
+        res.Add(res[0]);
+        return res;
+    }
+
+    /// <summary>Điểm cuối xa nhất j sao cho đoạn thẳng Pi→Pj phủ mọi điểm trung gian trong tol (tối thiểu i+1).</summary>
+    private static int LineReach(List<Point2D> pts, int i, double tol)
+    {
+        int best = i + 1;
+        for (int j = i + 2; j < pts.Count; j++)
+        {
+            var d = GeoMath.Sub(pts[j], pts[i]);
+            double l2 = GeoMath.Dot(d, d);
+            if (l2 < Tol.Eps) break;
+            double len = Math.Sqrt(l2);
+            bool ok = true;
+            for (int k = i + 1; k < j; k++)
+            {
+                var w = GeoMath.Sub(pts[k], pts[i]);
+                double along = GeoMath.Dot(w, d) / len;
+                double perp = Math.Abs(GeoMath.Cross(d, w)) / len;
+                if (perp > tol || along < -tol || along > len + tol) { ok = false; break; }
+            }
+            if (!ok) break;
+            best = j;
+        }
+        return best;
+    }
+
+    /// <summary>Điểm cuối xa nhất j (≥ i+3) mà một cung khớp mọi điểm; -1 nếu không có.</summary>
+    private static int ArcReach(List<Point2D> pts, int i, double tol, double maxRadius, out Segment? arc)
+    {
+        arc = null;
+        int best = -1, fails = 0;
+        for (int j = i + 3; j < pts.Count; j++)
+        {
+            if (TryArc(pts, i, j, tol, maxRadius, out var seg))
+            {
+                best = j; arc = seg; fails = 0;
+            }
+            else if (++fails > ArcPatience) break; // cửa sổ ngắn có nhiễu có thể khớp xấu, cửa sổ dài hơn lại khớp được
+        }
+        return best;
+    }
+
+    private static bool TryArc(List<Point2D> pts, int i, int j, double tol, double maxRadius, out Segment? seg)
+    {
+        seg = null;
+        var fit = Kasa(pts, i, j);
+        if (!fit.Ok) return false;
+        var s = pts[i]; var e = pts[j];
+        var chord = GeoMath.Sub(e, s);
+        double c = GeoMath.Length(chord);
+        if (c < Tol.Eps) return false;
+        var mid = GeoMath.Mid(s, e);
+        var nrm = GeoMath.Perp(GeoMath.Mul(chord, 1.0 / c));
+        double sOff = GeoMath.Dot(GeoMath.Sub(fit.Center, mid), nrm);
+        var center = GeoMath.Add(mid, GeoMath.Mul(nrm, sOff));
+        double r = Math.Sqrt(sOff * sOff + c * c / 4);
+        if (r > maxRadius || r < 1e-6) return false;
+
+        double total = 0, prevAng = GeoMath.AngleOf(GeoMath.Sub(s, center));
+        int sign = 0;
+        for (int k = i; k <= j; k++)
+        {
+            if (Math.Abs(GeoMath.Dist(pts[k], center) - r) > tol) return false;
+            if (k == i) continue;
+            double ang = GeoMath.AngleOf(GeoMath.Sub(pts[k], center));
+            double step = GeoMath.WrapPi(ang - prevAng);
+            prevAng = ang;
+            if (Math.Abs(step) > 1e-12)
+            {
+                int sg = step > 0 ? 1 : -1;
+                if (sign == 0) sign = sg; else if (sg != sign) return false;
+            }
+            total += step;
+            double chordK = GeoMath.Dist(pts[k - 1], pts[k]);
+            if (chordK > 2 * r) return false;
+            double sag = r - Math.Sqrt(Math.Max(0, r * r - chordK * chordK / 4));
+            if (sag > tol) return false;
+        }
+        if (sign == 0 || Math.Abs(total) > Math.PI + 1e-9) return false;
+        seg = SegmentOps.Arc(s, e, center, total > 0);
+        return true;
+    }
+
+    private static int BiarcReach(List<Point2D> pts, int i, int minJ, double tol, double maxRadius, out List<Segment>? best)
+    {
+        best = null;
+        int bestJ = -1;
+        for (int j = i + minJ; j < pts.Count; j++)
+        {
+            var t0 = TangentAtStart(pts, i);
+            var t1 = TangentAtEnd(pts, j);
+            var segs = Biarc(pts[i], t0, pts[j], t1);
+            if (segs == null || !BiarcValid(segs, pts, i, j, tol, maxRadius)) break;
+            best = segs; bestJ = j;
+        }
+        return bestJ;
+    }
+
+    private static bool BiarcValid(List<Segment> segs, List<Point2D> pts, int i, int j, double tol, double maxRadius)
+    {
+        foreach (var s in segs)
+        {
+            if (s.Kind == SegmentKind.Arc)
+            {
+                double r = SegmentOps.Radius(s);
+                if (r > maxRadius || Math.Abs(SegmentOps.Sweep(s)) > Math.PI + 1e-9) return false;
+            }
+        }
+        for (int k = i; k <= j; k++)
+        {
+            double dmin = double.MaxValue;
+            foreach (var s in segs) dmin = Math.Min(dmin, DistanceToSegment(pts[k], s));
+            if (dmin > tol) return false;
+        }
+        return true;
+    }
+
+    private static Point2D TangentAtStart(List<Point2D> pts, int i)
+    {
+        var d1 = GeoMath.Sub(pts[i + 1], pts[i]);
+        var d2 = GeoMath.Sub(pts[i + 2], pts[i + 1]);
+        double alpha = Math.Atan2(GeoMath.Cross(d1, d2), GeoMath.Dot(d1, d2));
+        return GeoMath.Rotate(GeoMath.Normalize(d1), -alpha / 2);
+    }
+
+    private static Point2D TangentAtEnd(List<Point2D> pts, int j)
+    {
+        var d1 = GeoMath.Sub(pts[j - 1], pts[j - 2]);
+        var d2 = GeoMath.Sub(pts[j], pts[j - 1]);
+        double alpha = Math.Atan2(GeoMath.Cross(d1, d2), GeoMath.Dot(d1, d2));
+        return GeoMath.Rotate(GeoMath.Normalize(d2), alpha / 2);
+    }
+
+    /// <summary>
+    /// Đoạn thẳng rất ngắn (≤ 10·tol) đứng ngay sau một cung (thừa do giới hạn 180°/chia cung) được nuốt vào cung đó
+    /// nếu điểm cuối của nó vẫn nằm trên đường tròn của cung trong tol.
+    /// </summary>
+    private static List<Segment> AbsorbTinyLines(List<Segment> segs, double tol, bool closed)
+    {
+        var res = new List<Segment>(segs);
+        for (int k = 1; k < res.Count; k++)
+        {
+            var ln = res[k]; var prev = res[k - 1];
+            if (ln.Kind != SegmentKind.Line || prev.Kind != SegmentKind.Arc) continue;
+            if (SegmentOps.Length(ln) > 10 * tol) continue;
+            if (Math.Abs(GeoMath.Dist(ln.End, prev.Center) - SegmentOps.Radius(prev)) > tol) continue;
+            res[k - 1] = SegmentOps.Arc(prev.Start, ln.End, prev.Center, prev.Ccw);
+            res.RemoveAt(k);
+            k--;
+        }
+        return res;
+    }
+
+    /// <summary>Gộp cung cuối với cung đầu nếu cùng đường tròn (do điểm bắt đầu nằm giữa cung) và tổng ≤ 180°.</summary>
+    private static List<Segment> MergeWrapArcs(List<Segment> segs, double tol)
+    {
+        if (segs.Count < 2) return segs;
+        var a = segs[^1]; var b = segs[0];
+        if (a.Kind != SegmentKind.Arc || b.Kind != SegmentKind.Arc || a.Ccw != b.Ccw) return segs;
+        double ra = SegmentOps.Radius(a), rb = SegmentOps.Radius(b);
+        if (GeoMath.Dist(a.Center, b.Center) > tol * 0.5 || Math.Abs(ra - rb) > tol * 0.5) return segs;
+        if (Math.Abs(SegmentOps.Sweep(a)) + Math.Abs(SegmentOps.Sweep(b)) > Math.PI) return segs;
+        var merged = SegmentOps.Arc(a.Start, b.End, GeoMath.Mid(a.Center, b.Center), a.Ccw);
+        var res = new List<Segment> { merged };
+        for (int k = 1; k < segs.Count - 1; k++) res.Add(segs[k]);
+        return res;
+    }
+}
