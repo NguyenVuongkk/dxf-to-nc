@@ -193,6 +193,7 @@ public static class ArcFitting
         }
 
         segs = RefinePrimitives(pts, segs, wins, closed, tol);
+        segs = SmoothG1(pts, segs, wins, tol, maxRadius);
         segs = AbsorbTinyLines(segs, tol, closed);
         if (closed) segs = MergeWrapArcs(segs, tol);
         return new Contour(id, segs, closed, layer);
@@ -407,6 +408,59 @@ public static class ArcFitting
             if (dmin > tol) return false;
         }
         return true;
+    }
+
+    /// <summary>Ngưỡng gãy tiếp tuyến tại điểm nối (≈ 0.34°) coi là mất G1 trên đường cong tự do.</summary>
+    public const double G1TolRad = 0.006;
+
+    /// <summary>
+    /// Đường cong tự do: hai cung Kasa liền kề có thể gãy tiếp tuyến tại điểm nối (vệt "răng cưa" để lại trên thành chi tiết).
+    /// Với mỗi điểm nối không phải góc thật (đa giác gốc rẽ &lt; 25°) mà tiếp tuyến gãy &gt; <see cref="G1TolRad"/>, thay cặp đoạn
+    /// bằng một biarc đi qua cùng 2 đầu mút, giữ tiếp tuyến đầu/cuối (nên không phá G1 với đoạn kề) — chỉ khi mọi điểm dữ liệu
+    /// trong 2 cửa sổ vẫn lệch ≤ tol, bán kính ≤ maxRadius và mỗi cung ≤ 180°.
+    /// </summary>
+    private static List<Segment> SmoothG1(List<Point2D> pts, List<Segment> segs, List<(int A, int B)> wins, double tol, double maxRadius)
+    {
+        if (segs.Count < 2 || wins.Count != segs.Count) return segs;
+        var res = new List<Segment>(segs);
+        var w = new List<(int A, int B)>(wins);
+        int k = 0;
+        while (k < res.Count - 1)
+        {
+            var (a0, b0) = w[k]; var (a1, b1) = w[k + 1];
+            bool arcInvolved = res[k].Kind == SegmentKind.Arc || res[k + 1].Kind == SegmentKind.Arc;
+            if (a0 < 0 || a1 < 0 || !arcInvolved || b0 <= 0 || b0 >= pts.Count - 1) { k++; continue; }
+            var tEnd = SegmentOps.TangentAt(res[k], 1);
+            var tStart = SegmentOps.TangentAt(res[k + 1], 0);
+            double jump = Math.Abs(Math.Atan2(GeoMath.Cross(tEnd, tStart), GeoMath.Dot(tEnd, tStart)));
+            if (jump <= G1TolRad) { k++; continue; }
+            var d1 = GeoMath.Sub(pts[b0], pts[b0 - 1]);
+            var d2 = GeoMath.Sub(pts[b0 + 1], pts[b0]);
+            double turn = Math.Abs(Math.Atan2(GeoMath.Cross(d1, d2), GeoMath.Dot(d1, d2)));
+            if (turn > CornerRad) { k++; continue; }                        // góc thật: giữ nguyên
+            // đầu: giữ tiếp tuyến cuối đoạn trước (xích G1) rồi tới tiếp tuyến của chính đoạn; cuối: tiếp tuyến dữ liệu rồi của đoạn
+            var starts = new List<Point2D>();
+            if (k > 0) starts.Add(SegmentOps.TangentAt(res[k - 1], 1));
+            starts.Add(SegmentOps.TangentAt(res[k], 0));
+            if (b0 - a0 >= 2) starts.Add(TangentAtStart(pts, a0));
+            var ends = new List<Point2D> { SegmentOps.TangentAt(res[k + 1], 1) };
+            if (b1 - a1 >= 2 && b1 >= 2) ends.Add(TangentAtEnd(pts, b1));
+            List<Segment>? bi = null;
+            foreach (var ts in starts)
+            {
+                foreach (var te in ends)
+                {
+                    var cand = Biarc(res[k].Start, ts, res[k + 1].End, te);
+                    if (cand != null && BiarcValid(cand, pts, a0, b1, tol, maxRadius)) { bi = cand; break; }
+                }
+                if (bi != null) break;
+            }
+            if (bi == null) { k++; continue; }
+            res.RemoveRange(k, 2); res.InsertRange(k, bi);
+            w.RemoveRange(k, 2); w.InsertRange(k, bi.Select(_ => (-1, -1)));
+            k += bi.Count;
+        }
+        return res;
     }
 
     private static Point2D TangentAtStart(List<Point2D> pts, int i)
