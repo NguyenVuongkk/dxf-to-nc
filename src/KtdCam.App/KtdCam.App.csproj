@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>KtdCam.App</RootNamespace>
+    <!-- Thuộc tính publish (T22). TUYỆT ĐỐI không PublishTrimmed/PublishAot với WPF -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="SkiaSharp.Views.WPF" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\KtdCam.Core\KtdCam.Core.csproj" />
+    <ProjectReference Include="..\KtdCam.Dxf\KtdCam.Dxf.csproj" />
+    <ProjectReference Include="..\KtdCam.Rules\KtdCam.Rules.csproj" />
+    <ProjectReference Include="..\KtdCam.Tooling\KtdCam.Tooling.csproj" />
+    <ProjectReference Include="..\KtdCam.Kernel\KtdCam.Kernel.csproj" />
+    <ProjectReference Include="..\KtdCam.Planning\KtdCam.Planning.csproj" />
+    <ProjectReference Include="..\KtdCam.Post\KtdCam.Post.csproj" />
+    <ProjectReference Include="..\KtdCam.Sim\KtdCam.Sim.csproj" />
+    <ProjectReference Include="..\KtdCam.ProjectIO\KtdCam.ProjectIO.csproj" />
+  </ItemGroup>
+</Project>

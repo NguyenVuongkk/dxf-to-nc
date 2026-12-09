@@ -1,0 +1,25 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/KtdCam.App/KtdCam.App.csproj" />
+    <Project Path="src/KtdCam.Core/KtdCam.Core.csproj" />
+    <Project Path="src/KtdCam.Dxf/KtdCam.Dxf.csproj" />
+    <Project Path="src/KtdCam.Kernel/KtdCam.Kernel.csproj" />
+    <Project Path="src/KtdCam.Planning/KtdCam.Planning.csproj" />
+    <Project Path="src/KtdCam.Post/KtdCam.Post.csproj" />
+    <Project Path="src/KtdCam.ProjectIO/KtdCam.ProjectIO.csproj" />
+    <Project Path="src/KtdCam.Rules/KtdCam.Rules.csproj" />
+    <Project Path="src/KtdCam.Sim/KtdCam.Sim.csproj" />
+    <Project Path="src/KtdCam.Tooling/KtdCam.Tooling.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/KtdCam.Core.Tests/KtdCam.Core.Tests.csproj" />
+    <Project Path="tests/KtdCam.Dxf.Tests/KtdCam.Dxf.Tests.csproj" />
+    <Project Path="tests/KtdCam.Kernel.Tests/KtdCam.Kernel.Tests.csproj" />
+    <Project Path="tests/KtdCam.Planning.Tests/KtdCam.Planning.Tests.csproj" />
+    <Project Path="tests/KtdCam.Post.Tests/KtdCam.Post.Tests.csproj" />
+    <Project Path="tests/KtdCam.ProjectIO.Tests/KtdCam.ProjectIO.Tests.csproj" />
+    <Project Path="tests/KtdCam.Rules.Tests/KtdCam.Rules.Tests.csproj" />
+    <Project Path="tests/KtdCam.Sim.Tests/KtdCam.Sim.Tests.csproj" />
+    <Project Path="tests/KtdCam.Tooling.Tests/KtdCam.Tooling.Tests.csproj" />
+  </Folder>
+</Solution>
