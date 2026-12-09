@@ -62,6 +62,9 @@ public sealed class ContourStrategy(IGeometryKernel kernel) : IToolpathStrategy
             return new StrategyResult(empty, issues);
         }
 
+        if (input.Tool.FluteLength > 0 && cut.Depth + prm.OvercutZ > input.Tool.FluteLength + 1e-9)
+            issues.Add(new Issue(Severity.Warning, "DEPTH_OVER_FLUTE",
+                $"Chiều sâu {cut.Depth + prm.OvercutZ:0.###} mm (gồm overcut) lớn hơn chiều dài lưỡi cắt {input.Tool.FluteLength:0.###} mm của dao T{input.Tool.Number}: thân dao sẽ chà vào vật liệu.", null, op.Id));
         double rTool = input.Tool.Diameter / 2;
         var plansRough = new List<Plan>();
         var plansFinish = new List<Plan>();

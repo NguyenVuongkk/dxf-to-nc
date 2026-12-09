@@ -16,7 +16,7 @@ public sealed class PocketOffsetStrategy(IGeometryKernel kernel) : IToolpathStra
     public OpKind Kind => OpKind.PocketOffset;
 
     private const int MaxLevels = 5000;
-    private const double RestMaterialRatio = 0.005;
+    private const double MinRestPieceArea = 0.5;
 
     private sealed class Node
     {
@@ -50,6 +50,9 @@ public sealed class PocketOffsetStrategy(IGeometryKernel kernel) : IToolpathStra
             issues.Add(new Issue(Severity.Error, "BAD_DEPTH", "Chiều sâu cắt và đường kính dao phải dương.", null, op.Id));
             return new StrategyResult(empty, issues);
         }
+        if (input.Tool.FluteLength > 0 && cut.Depth > input.Tool.FluteLength + 1e-9)
+            issues.Add(new Issue(Severity.Warning, "DEPTH_OVER_FLUTE",
+                $"Chiều sâu {cut.Depth:0.###} mm lớn hơn chiều dài lưỡi cắt {input.Tool.FluteLength:0.###} mm của dao T{input.Tool.Number}: thân dao sẽ chà vào vật liệu.", null, op.Id));
 
         double rTool = input.Tool.Diameter / 2;
         double step = Math.Max(0.05, prm.StepoverPct / 100.0 * input.Tool.Diameter);
@@ -161,28 +164,16 @@ public sealed class PocketOffsetStrategy(IGeometryKernel kernel) : IToolpathStra
 
     private bool NonEmpty(Region r, double d) => kernel.Offset(new[] { r }, -d).Count > 0;
 
-    /// <summary>Bán kính nội tiếp của vùng (tìm nhị phân) và tâm xoắn ốc.</summary>
+    /// <summary>Tâm xoắn ốc = tâm đường tròn nội tiếp lớn nhất (luôn nằm trong vùng, kể cả vùng không lồi / lưỡi liềm / có đảo).</summary>
     private void ComputeHelix(Node node, PocketParams prm, double rTool)
     {
         if (node.PlanComputed) return;
         node.PlanComputed = true;
         if (prm.Entry != EntryMode.Helix) return;
-        var r = node.Region;
-        var (mn, mx) = ContourOps.BBox(r.Outer);
-        double hi = Math.Min(mx.X - mn.X, mx.Y - mn.Y) / 2 + 0.01, lo = 0;
-        if (hi < 0.2) return;
-        if (!NonEmpty(r, 0.02)) return;
-        for (int it = 0; it < 22; it++)
-        {
-            double mid = (lo + hi) / 2;
-            if (NonEmpty(r, mid)) lo = mid; else hi = mid;
-        }
-        double rin = lo;
+        var (center, rin) = InscribedCircle.Find(node.Region);
+        if (rin < 0.2) return;
         double rh = Math.Min(prm.HelixRadius > 0 ? prm.HelixRadius : rTool, 0.9 * rin);
         if (rh < 0.1) return;
-        var inner = kernel.Offset(new[] { r }, -Math.Max(0.01, rin - 0.02));
-        if (inner.Count == 0) return;
-        var center = Centroid(inner[0].Outer);
         node.Plan = new Helix(center, rh);
     }
 
@@ -232,13 +223,24 @@ public sealed class PocketOffsetStrategy(IGeometryKernel kernel) : IToolpathStra
         var rest = kernel.Boolean(BoolOp.Difference, reach, swept);
         double total = kernel.Area(reach);
         double restArea = kernel.Area(rest);
-        if (total > Tol.Eps && restArea / total > RestMaterialRatio)
+        // vật liệu sót thật = mảnh còn sống sau khi bào mòn 0.05 mm (bỏ vệt mảnh do làm phẳng cung) và rộng > 0.5 mm²,
+        // kể cả mảnh nhỏ bị kẹp giữa các đảo; không phụ thuộc tỉ lệ so với cả hốc
+        var real = new List<(Region R, double Area)>();
+        foreach (var piece in rest)
         {
-            var big = rest.OrderByDescending(r => ContourOps.Area(r.Outer)).First();
-            var at = Centroid(big.Outer);
-            issues.Add(new Issue(Severity.Warning, "REST_MATERIAL",
-                $"Còn vật liệu sót {restArea:0.##} mm² ({restArea / total * 100:0.#}% vùng hốc) quanh ({at.X:0.###}, {at.Y:0.###}).", at, op.Id));
+            double a = kernel.Area(new[] { piece });
+            if (a > MinRestPieceArea && kernel.Offset(new[] { piece }, -0.05).Count > 0) real.Add((piece, a));
         }
+        if (real.Count > 0 && total > Tol.Eps)
+        {
+            double realArea = real.Sum(x => x.Area);
+            var big = real.OrderByDescending(x => x.Area).First().R;
+            var at = Centroid(big.Outer);
+            if (!ContourOps.Contains(big.Outer, at) || big.Islands.Any(i => ContourOps.Contains(i, at))) at = InscribedCircle.Find(big).Center;
+            issues.Add(new Issue(Severity.Warning, "REST_MATERIAL",
+                $"Còn vật liệu sót {realArea:0.##} mm² ({realArea / total * 100:0.#}% vùng hốc, {real.Count} vùng) quanh ({at.X:0.###}, {at.Y:0.###}).", at, op.Id));
+        }
+        _ = restArea;
         _ = cut;
         _ = region;
     }
