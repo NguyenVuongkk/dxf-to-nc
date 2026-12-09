@@ -16,6 +16,15 @@ public sealed class ContourStrategy(IGeometryKernel kernel) : IToolpathStrategy
 
     private const double ClearTol = 0.001;
 
+    /// <summary>Góc ramp tối đa khi chuyển lớp Z bằng cung vào dao xoắn; dốc hơn thì hạ thẳng đứng như cũ.</summary>
+    public const double MaxRampDeg = 20;
+
+    private static double RampAngleDeg(double drop, Plan p)
+    {
+        double arcLen = p.LeadR * Math.PI / 2;
+        return arcLen < 1e-9 ? 90 : Math.Atan2(drop, arcLen) * 180 / Math.PI;
+    }
+
     private sealed class Plan
     {
         public required Contour Source;
@@ -86,15 +95,18 @@ public sealed class ContourStrategy(IGeometryKernel kernel) : IToolpathStrategy
 
         void Rapid(Point2D p, double z) => items.Add(new Move(MoveType.Rapid, new Point3D(p.X, p.Y, z)));
 
-        void Approach(Plan p, double z)
+        // trả về Z bắt đầu của cung vào dao: = prevZ khi chuyển lớp bằng ramp xoắn, ngược lại = z
+        double Approach(Plan p, double z)
         {
             var a = p.ApproachPoint;
             if (atDepth && prevPlan != null && ChordClear(prevPlan.ExitPoint, a, prevPlan, p, geomForCheck, rTool))
             {
-                // không nhấc dao: đi tới điểm vào của lớp kế rồi hạ thẳng đứng
+                // không nhấc dao: đi tới điểm vào của lớp kế; có cung vào dao thì hạ dần theo cung (ramp xoắn), không thì hạ thẳng đứng
                 items.Add(new Move(MoveType.Linear, new Point3D(a.X, a.Y, prevZ), null, cut.FeedXY));
+                if (p.HasLead && prevPlan == p && prevZ > z + 1e-9 && RampAngleDeg(prevZ - z, p) <= MaxRampDeg)
+                    return prevZ;
                 items.Add(new Move(MoveType.Linear, new Point3D(a.X, a.Y, z), null, cut.FeedZ));
-                return;
+                return z;
             }
             if (cur == null)
             {
@@ -109,29 +121,35 @@ public sealed class ContourStrategy(IGeometryKernel kernel) : IToolpathStrategy
             if (cur == null) items.Add(new Move(MoveType.Rapid, new Point3D(a.X, a.Y, cut.RetractZ)));
             items.Add(new Move(MoveType.Linear, new Point3D(a.X, a.Y, z), null, cut.FeedZ));
             atDepth = true;
+            return z;
         }
 
         void EmitPass(Plan p, double z)
         {
-            Approach(p, z);
+            double zStart = Approach(p, z);
             if (p.HasLead)
             {
-                items.Add(new Move(p.WasteLeft ? MoveType.ArcCCW : MoveType.ArcCW, new Point3D(p.Entry.X, p.Entry.Y, z), p.LeadCenter, cut.FeedXY));
+                // Z đầu cung vào dao ≠ Z cuối ⇒ cung xoắn (ramp) — Move.End.Z là Z cuối cung
+                items.Add(new Move(p.WasteLeft ? MoveType.ArcCCW : MoveType.ArcCW, new Point3D(p.Entry.X, p.Entry.Y, z), p.LeadCenter,
+                    zStart > z + 1e-9 ? cut.FeedZ : cut.FeedXY));
             }
             bool useTabs = p.Tabs.Count > 0 && z < zTab - 1e-9;
             for (int si = 0; si < p.Loop.Count; si++)
             {
                 var s = p.Loop[si];
-                var tab = useTabs ? p.Tabs.FirstOrDefault(t => t.Seg == si) : default;
-                if (useTabs && tab != default && s.Kind == SegmentKind.Line)
+                var tabs = useTabs && s.Kind == SegmentKind.Line ? p.Tabs.Where(t => t.Seg == si).OrderBy(t => t.T0).ToList() : null;
+                if (tabs is { Count: > 0 })
                 {
                     var d = GeoMath.Normalize(GeoMath.Sub(s.End, s.Start));
-                    var a = GeoMath.Add(s.Start, GeoMath.Mul(d, tab.T0));
-                    var b = GeoMath.Add(s.Start, GeoMath.Mul(d, tab.T1));
-                    items.Add(new Move(MoveType.Linear, new Point3D(a.X, a.Y, z), null, cut.FeedXY));
-                    items.Add(new Move(MoveType.Linear, new Point3D(a.X, a.Y, zTab), null, cut.FeedZ));
-                    items.Add(new Move(MoveType.Linear, new Point3D(b.X, b.Y, zTab), null, cut.FeedXY));
-                    items.Add(new Move(MoveType.Linear, new Point3D(b.X, b.Y, z), null, cut.FeedZ));
+                    foreach (var tab in tabs)
+                    {
+                        var a = GeoMath.Add(s.Start, GeoMath.Mul(d, tab.T0));
+                        var b = GeoMath.Add(s.Start, GeoMath.Mul(d, tab.T1));
+                        items.Add(new Move(MoveType.Linear, new Point3D(a.X, a.Y, z), null, cut.FeedXY));
+                        items.Add(new Move(MoveType.Linear, new Point3D(a.X, a.Y, zTab), null, cut.FeedZ));
+                        items.Add(new Move(MoveType.Linear, new Point3D(b.X, b.Y, zTab), null, cut.FeedXY));
+                        items.Add(new Move(MoveType.Linear, new Point3D(b.X, b.Y, z), null, cut.FeedZ));
+                    }
                     items.Add(new Move(MoveType.Linear, new Point3D(s.End.X, s.End.Y, z), null, cut.FeedXY));
                     continue;
                 }
@@ -331,6 +349,10 @@ public sealed class ContourStrategy(IGeometryKernel kernel) : IToolpathStrategy
 
     // ------------------------------------------------------------------ tab
 
+    /// <summary>
+    /// Chia tab đều theo chu vi (tâm tab thứ k ở (k+½)·L/N). Mỗi cạnh thẳng chứa được nhiều tab (cách nhau ≥ 2·TabWidth);
+    /// khi số cạnh thẳng đủ dài ít hơn TabCount thì các tab dư dồn về cạnh gần mục tiêu nhất còn chỗ và được chia đều trên cạnh đó.
+    /// </summary>
     private static void PlaceTabs(Plan p, ContourParams prm, List<Issue> issues, string opId)
     {
         if (!p.Closed) return;
@@ -340,18 +362,25 @@ public sealed class ContourStrategy(IGeometryKernel kernel) : IToolpathStrategy
         double acc = 0;
         foreach (var s in p.Loop) { cum.Add(acc); acc += SegmentOps.Length(s); }
 
-        var used = new HashSet<int>();
+        int segCount = p.Loop.Count;
+        var capacity = new int[segCount];
+        for (int i = 0; i < segCount; i++)
+        {
+            var s = p.Loop[i];
+            if (s.Kind != SegmentKind.Line) continue;
+            double usable = SegmentOps.Length(s) - 2 * margin;
+            if (usable >= prm.TabWidth) capacity[i] = 1 + (int)Math.Floor((usable - prm.TabWidth) / (2 * prm.TabWidth));
+        }
+
+        var assigned = new List<double>[segCount];     // các mục tiêu (theo chu vi) gán cho từng cạnh
         for (int k = 0; k < prm.TabCount; k++)
         {
             double target = (k + 0.5) * total / prm.TabCount;
             int best = -1; double bestDist = double.MaxValue;
-            for (int i = 0; i < p.Loop.Count; i++)
+            for (int i = 0; i < segCount; i++)
             {
-                var s = p.Loop[i];
-                if (s.Kind != SegmentKind.Line || used.Contains(i)) continue;
-                double len = SegmentOps.Length(s);
-                if (len < prm.TabWidth + 2 * margin) continue;
-                double mid = cum[i] + len / 2;
+                if (capacity[i] == 0 || (assigned[i]?.Count ?? 0) >= capacity[i]) continue;
+                double mid = cum[i] + SegmentOps.Length(p.Loop[i]) / 2;
                 double dist = Math.Abs(mid - target);
                 if (dist < bestDist) { bestDist = dist; best = i; }
             }
@@ -360,11 +389,28 @@ public sealed class ContourStrategy(IGeometryKernel kernel) : IToolpathStrategy
                 issues.Add(new Issue(Severity.Warning, "TAB_NO_ROOM", $"Không đủ cạnh thẳng đặt tab thứ {k + 1}.", null, opId));
                 continue;
             }
-            used.Add(best);
-            double l = SegmentOps.Length(p.Loop[best]);
-            double centre = Math.Clamp(target - cum[best], prm.TabWidth / 2 + margin, l - prm.TabWidth / 2 - margin);
-            p.Tabs.Add((best, centre - prm.TabWidth / 2, centre + prm.TabWidth / 2));
+            (assigned[best] ??= new List<double>()).Add(target);
         }
+
+        for (int i = 0; i < segCount; i++)
+        {
+            if (assigned[i] is not { Count: > 0 } targets) continue;
+            double l = SegmentOps.Length(p.Loop[i]);
+            double lo = prm.TabWidth / 2 + margin, hi = l - prm.TabWidth / 2 - margin;
+            if (targets.Count == 1)
+            {
+                double centre = Math.Clamp(targets[0] - cum[i], lo, hi);
+                p.Tabs.Add((i, centre - prm.TabWidth / 2, centre + prm.TabWidth / 2));
+                continue;
+            }
+            int m = targets.Count;
+            for (int j = 0; j < m; j++)
+            {
+                double centre = Math.Clamp(l * (j + 0.5) / m, lo, hi);
+                p.Tabs.Add((i, centre - prm.TabWidth / 2, centre + prm.TabWidth / 2));
+            }
+        }
+        p.Tabs.Sort((x, y) => x.Seg != y.Seg ? x.Seg.CompareTo(y.Seg) : x.T0.CompareTo(y.T0));
     }
 
     private static Move SegToMove(Segment s, double z, double feed) =>
