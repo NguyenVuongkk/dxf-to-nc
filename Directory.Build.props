@@ -7,4 +7,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
+  <!-- Bản Release/publish không kèm .pdb (tệp exe đơn, không symbol thừa) -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
 </Project>

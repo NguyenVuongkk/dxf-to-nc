@@ -4,6 +4,7 @@
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>KtdCam.App</RootNamespace>
+    <AssemblyName>KtdCam</AssemblyName>
     <!-- Thuộc tính publish (T22). TUYỆT ĐỐI không PublishTrimmed/PublishAot với WPF -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
@@ -31,4 +32,10 @@
     <ProjectReference Include="..\KtdCam.Viewport\KtdCam.Viewport.csproj" />
     <ProjectReference Include="..\KtdCam.ProjectIO\KtdCam.ProjectIO.csproj" />
   </ItemGroup>
+  <!-- Publish chỉ ra đúng KtdCam.exe: loại mọi .pdb (kể cả libSkiaSharp.pdb của gói native) -->
+  <Target Name="KtdCamDropPdbFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 </Project>
