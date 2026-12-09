@@ -172,6 +172,12 @@ public static class ArcFitting
             pts = RotateToCorner(pts);
         }
 
+        if (closed)
+        {
+            var full = TryFullCircle(pts, tol, maxRadius);
+            if (full != null) return new Contour(id, full, true, layer);
+        }
+
         var segs = new List<Segment>();
         int n = pts.Count, i = 0;
         while (i < n - 1)
@@ -216,6 +222,28 @@ public static class ArcFitting
         for (int k = i; k <= j; k++)
             if (Math.Abs(GeoMath.Dist(pts[k], fit.Center) - fit.Radius) > tol) return false;
         return true;
+    }
+
+    /// <summary>Chuỗi kín nằm trọn trên một đường tròn → tách 2 nửa cung (hợp đồng: không có cung 360° trong 1 Segment).</summary>
+    private static List<Segment>? TryFullCircle(List<Point2D> pts, double tol, double maxRadius)
+    {
+        int last = pts.Count - 2; // bỏ điểm đóng trùng điểm đầu
+        if (last < 5) return null;
+        var fit = FitCircle(pts, 0, last, refine: true);
+        if (!fit.Ok || fit.Radius > maxRadius) return null;
+        double sweep = 0;
+        for (int k = 0; k <= last; k++)
+        {
+            if (Math.Abs(GeoMath.Dist(pts[k], fit.Center) - fit.Radius) > tol) return null;
+            var a = GeoMath.Sub(pts[k], fit.Center);
+            var b = GeoMath.Sub(pts[k == last ? 0 : k + 1], fit.Center);
+            sweep += GeoMath.WrapPi(GeoMath.AngleOf(b) - GeoMath.AngleOf(a));
+        }
+        if (Math.Abs(Math.Abs(sweep) - GeoMath.TwoPi) > 1e-6) return null; // phải quấn đúng 1 vòng
+        var s0 = GeoMath.Add(fit.Center, GeoMath.Mul(GeoMath.Normalize(GeoMath.Sub(pts[0], fit.Center)), fit.Radius));
+        var m0 = GeoMath.Sub(GeoMath.Mul(fit.Center, 2), s0);
+        bool ccw = sweep > 0;
+        return new List<Segment> { SegmentOps.Arc(s0, m0, fit.Center, ccw), SegmentOps.Arc(m0, s0, fit.Center, ccw) };
     }
 
     private static List<Point2D> RotateToCorner(List<Point2D> pts)
