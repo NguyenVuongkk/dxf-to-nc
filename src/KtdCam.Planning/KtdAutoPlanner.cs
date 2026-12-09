@@ -15,14 +15,14 @@ public sealed partial class KtdAutoPlanner(IGeometryKernel kernel) : IAutoPlanne
     private enum Kind { Outline, Front, Back, Through, Other }
     private sealed record LayerInfo(Kind Kind, double Depth, double Chamfer, bool Fpc);
 
-    [GeneratedRegex(@"^(?<s>[FB])(?<d>\d+(\.\d+)?)(-C(?<c>\d+(\.\d+)?))?(?<f>-FPC)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:(?<f0>FPC)[-_ ]?)?(?<s>[FB])(?<d>\d+(?:[.,]\d+)?)(?:[-_ ]?C(?<c>\d+(?:[.,]\d+)?))?(?:[-_ ]?(?<f>FPC))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FbRx();
     [GeneratedRegex(@"^THR(-C(?<c>\d+(\.\d+)?))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ThrRx();
     [GeneratedRegex(@"(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ThickRx();
 
-    private static double D(string s) => double.Parse(s, CultureInfo.InvariantCulture);
+    private static double D(string s) => double.Parse(s.Replace(',', '.'), CultureInfo.InvariantCulture);
 
     private static LayerInfo Parse(string layer)
     {
@@ -31,7 +31,7 @@ public sealed partial class KtdAutoPlanner(IGeometryKernel kernel) : IAutoPlanne
         var m = FbRx().Match(l);
         if (m.Success)
             return new(char.ToUpperInvariant(m.Groups["s"].Value[0]) == 'F' ? Kind.Front : Kind.Back, D(m.Groups["d"].Value),
-                m.Groups["c"].Success ? D(m.Groups["c"].Value) : 0, m.Groups["f"].Success);
+                m.Groups["c"].Success ? D(m.Groups["c"].Value) : 0, m.Groups["f"].Success || m.Groups["f0"].Success);
         m = ThrRx().Match(l);
         if (m.Success) return new(Kind.Through, 0, m.Groups["c"].Success ? D(m.Groups["c"].Value) : 0, false);
         return new(Kind.Other, 0, 0, false);
