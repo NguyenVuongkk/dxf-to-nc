@@ -13,12 +13,15 @@ namespace KtdCam.Post;
 /// </summary>
 public sealed class FanucPost : IPostProcessor
 {
-    private readonly IGcodeValidator _validator = new FanucValidator();
-
     public PostOutput Post(CamJob job, Setup setup, IReadOnlyList<Toolpath> paths, ToolLibrary tools, MachineConfig m, PostOptions o)
     {
         var w = new Writer(m, o);
         var issues = new List<Issue>();
+        var ops = new Dictionary<string, Operation>();
+        foreach (var op in job.Operations) ops.TryAdd(op.Id, op);
+        // bản đồ T → H thật sự dùng trong chương trình (Tool.H = 0 nghĩa là H = số dao)
+        var toolToH = tools.Tools.ToDictionary(t => t.Number, t => t.H != 0 ? t.H : t.Number);
+        IGcodeValidator validator = new FanucValidator(toolToH);
 
         var mine = new List<Toolpath>();
         foreach (var p in paths)
@@ -45,27 +48,53 @@ public sealed class FanucPost : IPostProcessor
 
         // ---- thân ----
         int currentTool = -1;
+        bool coolantOn = false;
         foreach (var p in mine)
         {
             var tool = tools.Find(p.ToolNumber);
             int h = tool != null && tool.H != 0 ? tool.H : p.ToolNumber;
+            double rpm = Math.Min(p.Rpm, m.MaxRpm);
+            if (p.Rpm > m.MaxRpm)
+                issues.Add(new Issue(Severity.Warning, "RPM_CLAMPED", $"Tốc độ trục chính S{p.Rpm:0} vượt giới hạn máy, kẹp về S{m.MaxRpm:0}.", null, p.OperationId));
             if (p.ToolNumber != currentTool)
             {
                 if (currentTool >= 0) w.ToolChangeRetract();
                 w.Line($"T{p.ToolNumber:00} M06");
                 w.Line($"G00 G90 {setup.Wcs} X{w.Fmt(p.Start.X)} Y{w.Fmt(p.Start.Y)}");
                 w.SetRapidAt(p.Start.X, p.Start.Y);
-                w.Line($"S{GcodeFormat.Int(p.Rpm)} M03");
-                w.Rpm = p.Rpm;
+                w.Line($"S{GcodeFormat.Int(rpm)} M03");
+                w.Rpm = rpm;
                 string g43 = o.UseG43 ? $"G43 H{h:00} " : "";
                 w.Line($"{g43}Z{w.Fmt(m.SafeZ)}" + (p.Coolant ? " M08" : ""));
                 w.SetZ(m.SafeZ);
+                coolantOn = p.Coolant;
                 currentTool = p.ToolNumber;
             }
-            else if (Math.Abs(p.Rpm - w.Rpm) > 0.5)
+            else
             {
-                w.Line($"S{GcodeFormat.Int(p.Rpm)} M03");
-                w.Rpm = p.Rpm;
+                if (Math.Abs(rpm - w.Rpm) > 0.5)
+                {
+                    w.Line($"S{GcodeFormat.Int(rpm)} M03");
+                    w.Rpm = rpm;
+                }
+                if (p.Coolant != coolantOn)
+                {
+                    w.Line(p.Coolant ? "M08" : "M09");
+                    coolantOn = p.Coolant;
+                }
+            }
+
+            // bù bán kính dao: chỉ cho nguyên công Contour có Side Inside/Outside (phay thuận → G41, phay nghịch → G42)
+            string? compG = null;
+            int dNum = tool != null && tool.D != 0 ? tool.D : p.ToolNumber;
+            if (o.UseCutterComp && ops.TryGetValue(p.OperationId, out var cop) && cop.Kind == OpKind.Contour
+                && cop.Params is ContourParams cpar && cpar.Side != ContourSide.On)
+            {
+                compG = cop.Cut.Dir == CutDirection.Climb ? "G41" : "G42";
+                issues.Add(new Issue(Severity.Info, "COMP_WEAR_ONLY",
+                    $"Nguyên công '{p.OperationId}': đường dao đã là quỹ đạo tâm dao nên {compG} D{dNum:00} chỉ để chỉnh mòn — đặt D{dNum:00} = 0 (danh nghĩa); KHÔNG nhập bán kính dao vào D{dNum:00} (sẽ bù đôi, hỏng phôi).",
+                    null, p.OperationId));
+                w.Line($"({GcodeFormat.Comment($"{compG} D{dNum:00} CHI CHINH MON, D{dNum:00}=0 DANH NGHIA")})");
             }
 
             foreach (var item in p.Items)
@@ -79,13 +108,16 @@ public sealed class FanucPost : IPostProcessor
                             break;
                         }
                     case Move mv:
-                        w.EmitMove(mv, issues, p.OperationId);
+                        if (compG != null && w.CompActive && mv.Type == MoveType.Rapid) w.CancelComp();
+                        w.EmitMove(mv, issues, p.OperationId, compG, dNum);
                         break;
                     case DrillCycle dc:
-                        w.EmitDrill(dc);
+                        if (w.CompActive) w.CancelComp();
+                        w.EmitDrill(dc, issues, p.OperationId);
                         break;
                 }
             }
+            if (w.CompActive) w.CancelComp();
         }
 
         // ---- cuối chương trình ----
@@ -100,7 +132,7 @@ public sealed class FanucPost : IPostProcessor
 
         string text = w.ToString();
         issues.AddRange(w.Issues);
-        issues.AddRange(_validator.Validate(text, m));
+        issues.AddRange(validator.Validate(text, m));
         return new PostOutput(text, issues);
     }
 
@@ -128,6 +160,14 @@ public sealed class FanucPost : IPostProcessor
         private int _mode = -1;          // 0,1,2,3 ; -1 chưa biết
         private double _feed = -1;
         public double Rpm = -1;
+        public bool CompActive { get; private set; }
+        public double Z => _z;
+
+        public void CancelComp()
+        {
+            Line("G40");
+            CompActive = false;
+        }
 
         public Writer(MachineConfig m, PostOptions o)
         {
@@ -158,7 +198,7 @@ public sealed class FanucPost : IPostProcessor
 
         // ---------------------------------------------------------------- Move
 
-        public void EmitMove(Move mv, List<Issue> issues, string opId)
+        public void EmitMove(Move mv, List<Issue> issues, string opId, string? compG = null, int dNum = 0)
         {
             double ex = R(mv.End.X), ey = R(mv.End.Y), ez = R(mv.End.Z);
             switch (mv.Type)
@@ -167,7 +207,12 @@ public sealed class FanucPost : IPostProcessor
                     EmitRapid(ex, ey, ez);
                     break;
                 case MoveType.Linear:
-                    EmitLinear(ex, ey, ez, mv.Feed, issues, opId);
+                    {
+                        // G41/G42 chỉ được bật trên khối G01 có chuyển động XY, khi dao đã ở độ sâu cắt (Z < 0)
+                        bool startComp = compG != null && !CompActive && _z < -1e-9 && (Differs(ex, _x) || Differs(ey, _y));
+                        EmitLinear(ex, ey, ez, mv.Feed, issues, opId, startComp ? compG : null, dNum);
+                        if (startComp) CompActive = true;
+                    }
                     break;
                 default:
                     EmitArc(mv, ex, ey, ez, issues, opId);
@@ -203,15 +248,17 @@ public sealed class FanucPost : IPostProcessor
             Line(line);
         }
 
-        private void EmitLinear(double ex, double ey, double ez, double feed, List<Issue> issues, string opId)
+        private void EmitLinear(double ex, double ey, double ez, double feed, List<Issue> issues, string opId, string? compG = null, int dNum = 0)
         {
             bool dx = Differs(ex, _x), dy = Differs(ey, _y), dz = Differs(ez, _z);
             if (!dx && !dy && !dz) return;
             var sb = new StringBuilder();
-            if (_mode != 1) sb.Append("G01 ");
+            if (_mode != 1 || compG != null) sb.Append("G01 ");
+            if (compG != null) sb.Append(compG).Append(' ');
             if (dx) sb.Append('X').Append(Fmt(ex)).Append(' ');
             if (dy) sb.Append('Y').Append(Fmt(ey)).Append(' ');
             if (dz) sb.Append('Z').Append(Fmt(ez)).Append(' ');
+            if (compG != null) sb.Append('D').Append(dNum.ToString("00", System.Globalization.CultureInfo.InvariantCulture)).Append(' ');
             AppendFeed(sb, feed, issues, opId);
             _x = ex; _y = ey; _z = ez; _mode = 1;
             Line(sb.ToString().TrimEnd());
@@ -247,7 +294,7 @@ public sealed class FanucPost : IPostProcessor
             double re = Math.Sqrt(Math.Pow(ex - (_x + i), 2) + Math.Pow(ey - (_y + j), 2));
             bool full = Math.Abs(ex - _x) < 1e-9 && Math.Abs(ey - _y) < 1e-9;
 
-            if (Math.Abs(rs - re) > Tol.ArcRadiusCheck || rs < 1e-9)
+            if (Math.Abs(rs - re) > Tol.ArcRadiusCheck + 1e-9 || rs < 1e-9)
             {
                 issues.Add(new Issue(Severity.Warning, "POST_ARC_TO_LINES",
                     $"Cung lệch bán kính đầu/cuối {Math.Abs(rs - re):0.0000} mm (> {Tol.ArcRadiusCheck}), đã tách thành các đoạn G01 để tránh alarm PS0020.",
@@ -269,7 +316,9 @@ public sealed class FanucPost : IPostProcessor
             {
                 double sweep = SweepAbs(_x, _y, ex, ey, _x + i, _y + j, ccw);
                 double rad = (rs + re) / 2;
-                if (rad > _m.MaxArcRadius)
+                // gần nửa vòng tròn (dây ≈ 2R) dạng R mất ổn định số học → dùng I/J
+                bool nearSemi = Math.Abs(sweep - Math.PI) < 0.01;
+                if (rad > _m.MaxArcRadius || nearSemi)
                 {
                     sb.Append('I').Append(Fmt(i)).Append(' ').Append('J').Append(Fmt(j)).Append(' ');
                 }
@@ -317,11 +366,25 @@ public sealed class FanucPost : IPostProcessor
 
         // ---------------------------------------------------------------- khoan
 
-        public void EmitDrill(DrillCycle dc)
+        public void EmitDrill(DrillCycle dc, List<Issue> issues, string opId)
         {
             if (dc.Holes.Count == 0) return;
             if (Differs(R(dc.InitialZ), _z)) RapidBlock(null, null, R(dc.InitialZ));
-            string g = dc.Type switch { DrillCycleType.G81 => "G81", DrillCycleType.G82 => "G82", DrillCycleType.G83 => "G83", _ => "G73" };
+            var type = dc.Type;
+            if (type is DrillCycleType.G83 or DrillCycleType.G73 && R(Math.Abs(dc.Peck)) <= 0)
+            {
+                issues.Add(new Issue(Severity.Warning, "POST_PECK_ZERO",
+                    $"Chu trình {type} có bước khoan Q ≤ 0 (Q0 gây alarm), đã đổi sang G81.", null, opId));
+                type = DrillCycleType.G81;
+            }
+            if (R(dc.RPlane) <= R(dc.ZBottom))
+                issues.Add(new Issue(Severity.Error, "POST_DRILL_R_BELOW_Z", $"Mặt R ({Fmt(dc.RPlane)}) không cao hơn đáy lỗ Z ({Fmt(dc.ZBottom)}).", null, opId));
+            double feed = Math.Min(dc.Feed, _m.MaxFeed);
+            if (dc.Feed > _m.MaxFeed)
+                issues.Add(new Issue(Severity.Info, "FEED_CLAMPED", $"Tốc độ khoan {dc.Feed:0.#} vượt giới hạn máy, kẹp về {_m.MaxFeed:0.#}.", null, opId));
+            if (feed <= 0)
+                issues.Add(new Issue(Severity.Error, "POST_NO_FEED", "Chu trình khoan không có tốc độ ăn dao (F).", null, opId));
+            string g = type switch { DrillCycleType.G81 => "G81", DrillCycleType.G82 => "G82", DrillCycleType.G83 => "G83", _ => "G73" };
             bool first = true;
             foreach (var h in dc.Holes)
             {
@@ -332,10 +395,10 @@ public sealed class FanucPost : IPostProcessor
                     sb.Append("G98 ").Append(g).Append(' ');
                     sb.Append('X').Append(Fmt(hx)).Append(' ').Append('Y').Append(Fmt(hy)).Append(' ');
                     sb.Append('Z').Append(Fmt(dc.ZBottom)).Append(' ').Append('R').Append(Fmt(dc.RPlane)).Append(' ');
-                    if (dc.Type is DrillCycleType.G83 or DrillCycleType.G73) sb.Append('Q').Append(Fmt(Math.Abs(dc.Peck))).Append(' ');
-                    if (dc.Type == DrillCycleType.G82) sb.Append('P').Append(GcodeFormat.Int(dc.DwellSec * 1000)).Append(' ');
-                    sb.Append('F').Append(Fmt(dc.Feed));
-                    _feed = dc.Feed;
+                    if (type is DrillCycleType.G83 or DrillCycleType.G73) sb.Append('Q').Append(Fmt(Math.Abs(dc.Peck))).Append(' ');
+                    if (type == DrillCycleType.G82) sb.Append('P').Append(GcodeFormat.Int(dc.DwellSec * 1000)).Append(' ');
+                    sb.Append('F').Append(Fmt(feed));
+                    _feed = feed;
                     first = false;
                 }
                 else
