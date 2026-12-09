@@ -88,4 +88,33 @@ public static class SegmentOps
         var center = GeoMath.Add(GeoMath.Mid(p0, p1), GeoMath.Mul(left, d));
         return Arc(p0, p1, center, bulge > 0);
     }
+
+    /// <summary>Điểm gần nhất trên đoạn (đoạn thẳng hoặc cung, kể cả đầu mút) tới p.</summary>
+    public static Point2D NearestPoint(Segment s, Point2D p)
+    {
+        if (s.Kind == SegmentKind.Line)
+        {
+            var d = GeoMath.Sub(s.End, s.Start);
+            double l2 = GeoMath.Dot(d, d);
+            if (l2 < Tol.Eps) return s.Start;
+            double t = Math.Clamp(GeoMath.Dot(GeoMath.Sub(p, s.Start), d) / l2, 0, 1);
+            return t <= 0 ? s.Start : t >= 1 ? s.End : GeoMath.Lerp(s.Start, s.End, t);
+        }
+        double r = Radius(s), sw = Math.Abs(Sweep(s));
+        var v = GeoMath.Sub(p, s.Center);
+        double a = GeoMath.AngleOf(v);
+        double rel = s.Ccw ? GeoMath.NormalizeAngle(a - StartAngle(s)) : GeoMath.NormalizeAngle(StartAngle(s) - a);
+        if (rel <= sw && GeoMath.Length(v) > Tol.Eps)
+            return new Point2D(s.Center.X + r * Math.Cos(a), s.Center.Y + r * Math.Sin(a));
+        return GeoMath.Dist(p, s.Start) <= GeoMath.Dist(p, s.End) ? s.Start : s.End;
+    }
+
+    /// <summary>Cắt đoạn tại điểm p (nằm trên đoạn) thành 2 đoạn cùng loại; null nếu p trùng đầu mút.</summary>
+    public static (Segment A, Segment B)? SplitAt(Segment s, Point2D p)
+    {
+        if (GeoMath.Dist(p, s.Start) < 1e-7 || GeoMath.Dist(p, s.End) < 1e-7) return null;
+        return s.Kind == SegmentKind.Line
+            ? (Line(s.Start, p), Line(p, s.End))
+            : (Arc(s.Start, p, s.Center, s.Ccw), Arc(p, s.End, s.Center, s.Ccw));
+    }
 }

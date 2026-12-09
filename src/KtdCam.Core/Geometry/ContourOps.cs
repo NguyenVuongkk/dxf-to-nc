@@ -117,6 +117,55 @@ public static class ContourOps
         return pts;
     }
 
+    /// <summary>Điểm gần nhất của contour tới p và khoảng cách.</summary>
+    public static (Point2D Point, double Dist, int SegIndex) Nearest(Contour c, Point2D p)
+    {
+        Point2D best = default; double bd = double.MaxValue; int bi = -1;
+        for (int i = 0; i < c.Segments.Count; i++)
+        {
+            var q = SegmentOps.NearestPoint(c.Segments[i], p);
+            double d = GeoMath.Dist(p, q);
+            if (d < bd) { bd = d; best = q; bi = i; }
+        }
+        return (best, bd, bi);
+    }
+
+    /// <summary>Quay contour KÍN để bắt đầu (và kết thúc) tại điểm p nằm trên contour (cắt đoạn nếu cần).</summary>
+    public static Contour RotateStart(Contour c, Point2D p)
+    {
+        if (!c.IsClosed || c.Segments.Count == 0) return c;
+        var (pt, _, idx) = Nearest(c, p);
+        var segs = c.Segments;
+        var split = SegmentOps.SplitAt(segs[idx], pt);
+        var res = new List<Segment>(segs.Count + 1);
+        if (split == null)
+        {
+            // p trùng đầu hoặc cuối đoạn idx
+            int start = GeoMath.Dist(pt, segs[idx].Start) < 1e-7 ? idx : (idx + 1) % segs.Count;
+            for (int k = 0; k < segs.Count; k++) res.Add(segs[(start + k) % segs.Count]);
+        }
+        else
+        {
+            res.Add(split.Value.B);
+            for (int k = 1; k < segs.Count; k++) res.Add(segs[(idx + k) % segs.Count]);
+            res.Add(split.Value.A);
+        }
+        return c with { Segments = res };
+    }
+
+    /// <summary>Điểm p có nằm trong đa giác (làm phẳng) của contour kín không (even-odd).</summary>
+    public static bool Contains(Contour c, Point2D p, double flattenTol = 0.01)
+    {
+        var poly = Flatten(c, flattenTol);
+        bool inside = false;
+        for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
+        {
+            var a = poly[i]; var b = poly[j];
+            if ((a.Y > p.Y) != (b.Y > p.Y) && p.X < (b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y) + a.X) inside = !inside;
+        }
+        return inside;
+    }
+
     public static int ArcSegmentCount(double radius, double sweepAbs, double chordTol)
     {
         if (sweepAbs < Tol.Eps || radius < Tol.Eps) return 1;
