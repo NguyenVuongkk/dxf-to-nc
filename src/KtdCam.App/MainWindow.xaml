@@ -1,0 +1,177 @@
+<Window x:Class="KtdCam.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:KtdCam.App.Controls"
+        xmlns:res="clr-namespace:KtdCam.App.Resources"
+        xmlns:vm="clr-namespace:KtdCam.App.ViewModels"
+        Title="{x:Static res:UiStrings.AppTitle}"
+        Height="820"
+        Width="1380"
+        MinHeight="600"
+        MinWidth="1024">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Views/PropertyPanelTemplates.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <DockPanel>
+    <!-- Thanh công cụ trên cùng -->
+    <ToolBarTray DockPanel.Dock="Top">
+      <ToolBar Band="1" BandIndex="1">
+        <Button Content="{x:Static res:UiStrings.BtnOpenDxf}"
+                Command="{Binding OpenDxfCommand}"
+                Padding="10,4"
+                Margin="2" />
+        <Separator />
+        <TextBlock Text="{x:Static res:UiStrings.LblQuantity}" VerticalAlignment="Center" Margin="6,0,4,0" />
+        <TextBox Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Width="48" VerticalContentAlignment="Center" />
+        <TextBlock Text="{x:Static res:UiStrings.LblMaterial}" VerticalAlignment="Center" Margin="10,0,4,0" />
+        <ComboBox ItemsSource="{Binding AvailableMaterials}"
+                  SelectedItem="{Binding SelectedMaterialId}"
+                  Width="110" />
+        <TextBlock Text="{x:Static res:UiStrings.LblThickness}" VerticalAlignment="Center" Margin="10,0,4,0" />
+        <TextBox Text="{Binding PartThickness, UpdateSourceTrigger=PropertyChanged}" Width="56" VerticalContentAlignment="Center" />
+        <Separator />
+        <Button Content="{x:Static res:UiStrings.BtnAutoProgram}"
+                Command="{Binding AutoProgramCommand}"
+                Padding="12,4"
+                FontWeight="SemiBold"
+                Margin="2" />
+        <Button Content="{x:Static res:UiStrings.BtnExportGcode}"
+                Command="{Binding ExportGcodeCommand}"
+                Padding="10,4"
+                Margin="2" />
+        <Button Content="{x:Static res:UiStrings.BtnCancel}"
+                Command="{Binding CancelRunningOperationCommand}"
+                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
+                Padding="10,4"
+                Margin="4,2" />
+      </ToolBar>
+    </ToolBarTray>
+
+    <!-- Thanh trạng thái dưới cùng -->
+    <StatusBar DockPanel.Dock="Bottom">
+      <StatusBarItem>
+        <TextBlock Text="{Binding StatusMessage}" />
+      </StatusBarItem>
+      <Separator />
+      <StatusBarItem>
+        <TextBlock Text="{Binding EstimatedTimeText, StringFormat=Thời gian: {0}}" />
+      </StatusBarItem>
+      <Separator />
+      <StatusBarItem>
+        <TextBlock Text="{Binding EstimatedCostText, StringFormat=Chi phí: {0}}" />
+      </StatusBarItem>
+    </StatusBar>
+
+    <!-- Vùng chính: Trên là 3 cột (Trái / Giữa / Phải), Dưới là bảng Issue -->
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" MinHeight="320" />
+        <RowDefinition Height="5" />
+        <RowDefinition Height="170" MinHeight="100" />
+      </Grid.RowDefinitions>
+
+      <!-- Bố cục 3 vùng -->
+      <Grid Grid.Row="0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="290" MinWidth="220" />
+          <ColumnDefinition Width="5" />
+          <ColumnDefinition Width="*" MinWidth="360" />
+          <ColumnDefinition Width="5" />
+          <ColumnDefinition Width="300" MinWidth="240" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Vùng trái: Cây Setup -> Nguyên công & Thư viện dao -->
+        <TabControl Grid.Column="0" Margin="4">
+          <TabItem Header="{x:Static res:UiStrings.TabSetups}">
+            <TreeView x:Name="SetupTreeView"
+                      ItemsSource="{Binding Setups}"
+                      SelectedItemChanged="SetupTreeView_SelectedItemChanged">
+              <TreeView.Resources>
+                <HierarchicalDataTemplate DataType="{x:Type vm:SetupNodeViewModel}"
+                                          ItemsSource="{Binding Operations}">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Padding="2" />
+                </HierarchicalDataTemplate>
+                <DataTemplate DataType="{x:Type vm:OperationNodeViewModel}">
+                  <StackPanel Orientation="Horizontal" Margin="1">
+                    <CheckBox IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBlock Text="{Binding DisplayTitle}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </TreeView.Resources>
+            </TreeView>
+          </TabItem>
+          <TabItem Header="{x:Static res:UiStrings.TabTools}">
+            <ListBox ItemsSource="{Binding Tools}" DisplayMemberPath="DisplayTitle" />
+          </TabItem>
+        </TabControl>
+
+        <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" />
+
+        <!-- Vùng giữa: Khung đặt ViewportControl (T18) -->
+        <controls:ViewportHostControl x:Name="ViewportHost" Grid.Column="2" Margin="2,4" />
+
+        <GridSplitter Grid.Column="3" Width="5" HorizontalAlignment="Stretch" />
+
+        <!-- Vùng phải: PropertyPanel theo OpKind -->
+        <Border Grid.Column="4" Margin="4" Padding="10" BorderBrush="#CCCCCC" BorderThickness="1">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel DataContext="{Binding Inspector}">
+              <TextBlock Text="{x:Static res:UiStrings.PanelProperties}" FontSize="14" FontWeight="Bold" Margin="0,0,0,8" />
+              <TextBlock Text="Tên nguyên công:" />
+              <TextBox Text="{Binding OperationName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+              <TextBlock Text="Số dao (T):" />
+              <TextBox Text="{Binding ToolNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+              <TextBlock Text="Độ sâu cắt Depth (mm):" />
+              <TextBox Text="{Binding Depth, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+              <TextBlock Text="Chiều sâu mỗi lớp StepDown (mm):" />
+              <TextBox Text="{Binding StepDown, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+              <TextBlock Text="Lượng dư thành StockXY (mm):" />
+              <TextBox Text="{Binding StockXY, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+              <TextBlock Text="Lượng dư đáy StockZ (mm):" />
+              <TextBox Text="{Binding StockZ, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+              <TextBlock Text="Bước tiến cắt FeedXY (mm/phút):" />
+              <TextBox Text="{Binding FeedXY, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+              <TextBlock Text="Bước tiến hạ dao FeedZ (mm/phút):" />
+              <TextBox Text="{Binding FeedZ, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+              <TextBlock Text="Tốc độ trục chính RPM:" />
+              <TextBox Text="{Binding Rpm, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+
+              <!-- DataTemplate tự động đổi theo loại StrategyPropertiesViewModel -->
+              <ContentControl Content="{Binding Strategy}" />
+
+              <Button Content="{x:Static res:UiStrings.BtnApply}"
+                      Command="{Binding DataContext.ApplyInspectorChangesCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                      Margin="0,12,0,0"
+                      Padding="10,5" />
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+
+      <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" />
+
+      <!-- Vùng dưới: Danh sách Issue (bấm để phóng tới tọa độ) -->
+      <GroupBox Grid.Row="2" Header="{x:Static res:UiStrings.PanelIssues}" Margin="4,0,4,4">
+        <DataGrid ItemsSource="{Binding Issues}"
+                  SelectedItem="{Binding SelectedIssue}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  SelectionMode="Single"
+                  GridLinesVisibility="Horizontal">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="{x:Static res:UiStrings.ColSeverity}" Binding="{Binding SeverityLabel}" Width="90" />
+            <DataGridTextColumn Header="{x:Static res:UiStrings.ColCode}" Binding="{Binding Code}" Width="160" />
+            <DataGridTextColumn Header="{x:Static res:UiStrings.ColMessage}" Binding="{Binding MessageVi}" Width="*" />
+            <DataGridTextColumn Header="{x:Static res:UiStrings.ColCoord}" Binding="{Binding CoordinateText}" Width="120" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </GroupBox>
+    </Grid>
+  </DockPanel>
+</Window>

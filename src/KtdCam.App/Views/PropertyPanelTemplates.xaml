@@ -1,0 +1,78 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:KtdCam.App.ViewModels">
+
+  <DataTemplate DataType="{x:Type vm:FacingPropertiesViewModel}">
+    <StackPanel Margin="0,8,0,0">
+      <TextBlock Text="Tham số Khỏa mặt (Facing)" FontWeight="SemiBold" Margin="0,0,0,6" />
+      <TextBlock Text="Lề mở rộng Margin (mm):" />
+      <TextBox Text="{Binding Margin, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Bước dịch ngang Stepover (%):" />
+      <TextBox Text="{Binding StepoverPct, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Góc chạy dao (độ):" />
+      <TextBox Text="{Binding AngleDeg, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <CheckBox Content="Chạy 1 chiều (OneWay)" IsChecked="{Binding OneWay}" Margin="0,4,0,0" />
+    </StackPanel>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type vm:ContourPropertiesViewModel}">
+    <StackPanel Margin="0,8,0,0">
+      <TextBlock Text="Tham số Phay biên dạng (Contour)" FontWeight="SemiBold" Margin="0,0,0,6" />
+      <TextBlock Text="Phía bù dao (Side):" />
+      <TextBox Text="{Binding Side, Mode=OneWay}" IsReadOnly="True" Margin="0,2,0,6" />
+      <TextBlock Text="Bán kính vào/ra dao LeadRadius (mm):" />
+      <TextBox Text="{Binding LeadRadius, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Cắt lố đáy OvercutZ (mm):" />
+      <TextBox Text="{Binding OvercutZ, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Số cầu giữ (TabCount):" />
+      <TextBox Text="{Binding TabCount, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Bề rộng cầu giữ (mm):" />
+      <TextBox Text="{Binding TabWidth, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Chiều cao cầu giữ (mm):" />
+      <TextBox Text="{Binding TabHeight, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <CheckBox Content="Thêm vòng cắt tinh (FinishPass)" IsChecked="{Binding FinishPass}" Margin="0,4,0,0" />
+    </StackPanel>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type vm:PocketPropertiesViewModel}">
+    <StackPanel Margin="0,8,0,0">
+      <TextBlock Text="Tham số Phay hốc (Pocket)" FontWeight="SemiBold" Margin="0,0,0,6" />
+      <TextBlock Text="Bước dịch ngang Stepover (%):" />
+      <TextBox Text="{Binding StepoverPct, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Góc Zig-Zag (độ):" />
+      <TextBox Text="{Binding ZigAngleDeg, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Góc vào dao Ramp (độ):" />
+      <TextBox Text="{Binding RampAngleDeg, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Bán kính xoắn ốc Helix (mm):" />
+      <TextBox Text="{Binding HelixRadius, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <CheckBox Content="Vòng tinh thành hốc (FinishWall)" IsChecked="{Binding FinishWall}" Margin="0,4,0,0" />
+    </StackPanel>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type vm:DrillPropertiesViewModel}">
+    <StackPanel Margin="0,8,0,0">
+      <TextBlock Text="Tham số Khoan / Phay lỗ xoắn" FontWeight="SemiBold" Margin="0,0,0,6" />
+      <TextBlock Text="Chu trình (G81/G82/G83/G73):" />
+      <TextBox Text="{Binding Cycle, Mode=OneWay}" IsReadOnly="True" Margin="0,2,0,6" />
+      <TextBlock Text="Chiều sâu nhấp Peck Q (mm):" />
+      <TextBox Text="{Binding Peck, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Thời gian dừng Dwell (s):" />
+      <TextBox Text="{Binding DwellSec, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Đường kính nhỏ nhất MinDia (mm):" />
+      <TextBox Text="{Binding MinDia, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Đường kính lớn nhất MaxDia (mm):" />
+      <TextBox Text="{Binding MaxDia, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <CheckBox Content="Phay xoắn nếu không có mũi khoan" IsChecked="{Binding HelixIfNoDrill}" Margin="0,4,0,0" />
+    </StackPanel>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type vm:ChamferPropertiesViewModel}">
+    <StackPanel Margin="0,8,0,0">
+      <TextBlock Text="Tham số Vát mép (Chamfer)" FontWeight="SemiBold" Margin="0,0,0,6" />
+      <TextBlock Text="Cỡ vát C (mm):" />
+      <TextBox Text="{Binding Size, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+      <TextBlock Text="Độ bù mũi dao TipOffset (mm):" />
+      <TextBox Text="{Binding TipOffset, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+    </StackPanel>
+  </DataTemplate>
+</ResourceDictionary>

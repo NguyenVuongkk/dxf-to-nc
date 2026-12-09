@@ -1,0 +1,31 @@
+<UserControl x:Class="KtdCam.App.Controls.ViewportHostControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="clr-namespace:KtdCam.App.Resources"
+             Background="#1E1E24">
+  <Grid>
+    <ContentPresenter x:Name="ViewportSlot" />
+    <Border x:Name="PlaceholderBanner"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Padding="24,16"
+            CornerRadius="6"
+            Background="#2B2B34"
+            BorderBrush="#444454"
+            BorderThickness="1">
+      <StackPanel HorizontalAlignment="Center">
+        <TextBlock Text="{x:Static res:UiStrings.ViewportPlaceholder}"
+                   Foreground="#E0E0EA"
+                   FontSize="14"
+                   FontWeight="SemiBold"
+                   HorizontalAlignment="Center" />
+        <TextBlock x:Name="FocusCoordText"
+                   Margin="0,8,0,0"
+                   Foreground="#9EA4B8"
+                   FontSize="12"
+                   HorizontalAlignment="Center"
+                   Text="Tọa độ đang phóng: chưa chọn" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

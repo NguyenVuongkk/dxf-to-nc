@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>KtdCam.Dxf</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\KtdCam.Core\KtdCam.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="netDxf.netstandard" />
+  </ItemGroup>
+</Project>

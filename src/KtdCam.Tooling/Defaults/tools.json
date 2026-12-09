@@ -1,0 +1,20 @@
+{
+  "name": "Thư viện dao KTD mặc định",
+  "note": "LƯU Ý: Các thông số dưới đây chỉ là giá trị khởi điểm tham khảo; cần xác nhận với nhà cung cấp dao và đo lại dao thực tế trước khi gia công.",
+  "tools": [
+    { "number": 1, "name": "Face Mill D50 Z5", "type": "FaceMill", "diameter": 50.0, "flutes": 5, "fluteLength": 10.0, "cornerRadius": 0.4, "tipAngleDeg": 0, "h": 1, "d": 1 },
+    { "number": 2, "name": "Flat EM D10 Z3", "type": "FlatEndMill", "diameter": 10.0, "flutes": 3, "fluteLength": 25.0, "cornerRadius": 0, "tipAngleDeg": 0, "h": 2, "d": 2 },
+    { "number": 3, "name": "Flat EM D6 Z3", "type": "FlatEndMill", "diameter": 6.0, "flutes": 3, "fluteLength": 18.0, "cornerRadius": 0, "tipAngleDeg": 0, "h": 3, "d": 3 },
+    { "number": 4, "name": "Flat EM D4 Z3", "type": "FlatEndMill", "diameter": 4.0, "flutes": 3, "fluteLength": 12.0, "cornerRadius": 0, "tipAngleDeg": 0, "h": 4, "d": 4 },
+    { "number": 5, "name": "Flat EM D3 Z3", "type": "FlatEndMill", "diameter": 3.0, "flutes": 3, "fluteLength": 10.0, "cornerRadius": 0, "tipAngleDeg": 0, "h": 5, "d": 5 },
+    { "number": 6, "name": "Flat EM D2 Z2", "type": "FlatEndMill", "diameter": 2.0, "flutes": 2, "fluteLength": 6.0, "cornerRadius": 0, "tipAngleDeg": 0, "h": 6, "d": 6 },
+    { "number": 7, "name": "Flat EM D1 Z2", "type": "FlatEndMill", "diameter": 1.0, "flutes": 2, "fluteLength": 4.0, "cornerRadius": 0, "tipAngleDeg": 0, "h": 7, "d": 7 },
+    { "number": 8, "name": "Spot Drill D6 90deg", "type": "SpotDrill", "diameter": 6.0, "flutes": 2, "fluteLength": 15.0, "cornerRadius": 0, "tipAngleDeg": 90.0, "h": 8, "d": 8 },
+    { "number": 9, "name": "Drill D3.2 HSS/Carbide", "type": "Drill", "diameter": 3.2, "flutes": 2, "fluteLength": 30.0, "cornerRadius": 0, "tipAngleDeg": 118.0, "h": 9, "d": 9 },
+    { "number": 10, "name": "Drill D3.4 HSS/Carbide", "type": "Drill", "diameter": 3.4, "flutes": 2, "fluteLength": 30.0, "cornerRadius": 0, "tipAngleDeg": 118.0, "h": 10, "d": 10 },
+    { "number": 11, "name": "Drill D4.2 HSS/Carbide", "type": "Drill", "diameter": 4.2, "flutes": 2, "fluteLength": 35.0, "cornerRadius": 0, "tipAngleDeg": 118.0, "h": 11, "d": 11 },
+    { "number": 12, "name": "Drill D5.0 HSS/Carbide", "type": "Drill", "diameter": 5.0, "flutes": 2, "fluteLength": 40.0, "cornerRadius": 0, "tipAngleDeg": 118.0, "h": 12, "d": 12 },
+    { "number": 13, "name": "Chamfer Mill D6 90deg", "type": "ChamferMill", "diameter": 6.0, "flutes": 2, "fluteLength": 12.0, "cornerRadius": 0, "tipAngleDeg": 90.0, "h": 13, "d": 13 },
+    { "number": 14, "name": "Ball EM D3 Z2", "type": "BallEndMill", "diameter": 3.0, "flutes": 2, "fluteLength": 10.0, "cornerRadius": 1.5, "tipAngleDeg": 0, "h": 14, "d": 14 }
+  ]
+}

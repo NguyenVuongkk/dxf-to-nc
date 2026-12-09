@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\KtdCam.Core\KtdCam.Core.csproj" />
+    <ProjectReference Include="..\..\src\KtdCam.Dxf\KtdCam.Dxf.csproj" />
+    <ProjectReference Include="..\..\src\KtdCam.Rules\KtdCam.Rules.csproj" />
+    <ProjectReference Include="..\..\src\KtdCam.Tooling\KtdCam.Tooling.csproj" />
+    <ProjectReference Include="..\..\src\KtdCam.Kernel\KtdCam.Kernel.csproj" />
+    <ProjectReference Include="..\..\src\KtdCam.Planning\KtdCam.Planning.csproj" />
+    <ProjectReference Include="..\..\src\KtdCam.Post\KtdCam.Post.csproj" />
+    <ProjectReference Include="..\..\src\KtdCam.Sim\KtdCam.Sim.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="netDxf.netstandard" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+</Project>

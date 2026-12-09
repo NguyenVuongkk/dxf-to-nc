@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>KTD-CAM 2.5D — Lập trình phay Fanuc 3 trục</value></data>
+  <data name="BtnOpenDxf" xml:space="preserve"><value>Mở DXF</value></data>
+  <data name="BtnAutoProgram" xml:space="preserve"><value>Tự động lập trình</value></data>
+  <data name="BtnExportGcode" xml:space="preserve"><value>Xuất G-code</value></data>
+  <data name="BtnCancel" xml:space="preserve"><value>Hủy</value></data>
+  <data name="BtnApply" xml:space="preserve"><value>Áp dụng thông số</value></data>
+  <data name="LblQuantity" xml:space="preserve"><value>Số lượng:</value></data>
+  <data name="LblMaterial" xml:space="preserve"><value>Vật liệu:</value></data>
+  <data name="LblThickness" xml:space="preserve"><value>Độ dày (mm):</value></data>
+  <data name="TabSetups" xml:space="preserve"><value>Gá &amp; Nguyên công</value></data>
+  <data name="TabTools" xml:space="preserve"><value>Thư viện dao</value></data>
+  <data name="PanelProperties" xml:space="preserve"><value>Thông số nguyên công</value></data>
+  <data name="PanelIssues" xml:space="preserve"><value>Cảnh báo &amp; Lỗi (bấm để phóng tới tọa độ)</value></data>
+  <data name="ColSeverity" xml:space="preserve"><value>Mức độ</value></data>
+  <data name="ColCode" xml:space="preserve"><value>Mã</value></data>
+  <data name="ColMessage" xml:space="preserve"><value>Nội dung</value></data>
+  <data name="ColCoord" xml:space="preserve"><value>Tọa độ</value></data>
+  <data name="ViewportPlaceholder" xml:space="preserve"><value>Vùng hiển thị Viewport 2D SkiaSharp (chỗ gắn ViewportControl của T18)</value></data>
+</root>

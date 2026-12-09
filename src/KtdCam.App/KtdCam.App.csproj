@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>KtdCam.App</RootNamespace>
+    <AssemblyName>KtdCam</AssemblyName>
+
+    <!-- Thiết lập publish đơn file (T01/T22) — TUYỆT ĐỐI KHÔNG bật PublishTrimmed/PublishAot -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <SelfContained Condition="'$(Configuration)' == 'Release'">true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+    <AllowedReferenceRelatedFileExtensions Condition="'$(Configuration)' == 'Release'">.none</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+
+  <Target Name="RemoveStrayPdbsAfterPublish" AfterTargets="Publish" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <_StrayPdb Include="$(PublishDir)**\*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_StrayPdb)" />
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\KtdCam.Core\KtdCam.Core.csproj" />
+    <ProjectReference Include="..\KtdCam.Dxf\KtdCam.Dxf.csproj" />
+    <ProjectReference Include="..\KtdCam.Rules\KtdCam.Rules.csproj" />
+    <ProjectReference Include="..\KtdCam.Tooling\KtdCam.Tooling.csproj" />
+    <ProjectReference Include="..\KtdCam.Kernel\KtdCam.Kernel.csproj" />
+    <ProjectReference Include="..\KtdCam.Planning\KtdCam.Planning.csproj" />
+    <ProjectReference Include="..\KtdCam.Post\KtdCam.Post.csproj" />
+    <ProjectReference Include="..\KtdCam.Sim\KtdCam.Sim.csproj" />
+    <ProjectReference Include="..\KtdCam.ProjectIO\KtdCam.ProjectIO.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="SkiaSharp.Views.WPF" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+</Project>
