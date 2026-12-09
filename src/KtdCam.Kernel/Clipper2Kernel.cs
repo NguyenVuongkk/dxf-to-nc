@@ -10,6 +10,8 @@ namespace KtdCam.Kernel;
 /// và khớp lại thành cung (FitArcs, Tol.ArcFit) sau mỗi phép. Luôn dùng FillRule.EvenOdd (tránh lỗi Difference+NonZero #1122)
 /// và kiểm tra bảo toàn diện tích sau mỗi Difference.
 /// </summary>
+public sealed record BooleanResult(IReadOnlyList<Region> Regions, IReadOnlyList<Issue> Issues);
+
 public class Clipper2Kernel : IGeometryKernel
 {
     public const double Scale = 10000.0;
@@ -18,24 +20,16 @@ public class Clipper2Kernel : IGeometryKernel
     /// <summary>Dung sai làm phẳng/cung offset trong kernel: mịn hơn Tol.Flatten để quỹ đạo lệch &lt; 0.0005 mm so với lý thuyết.</summary>
     public const double KernelFlatten = 0.0002;
 
-    private readonly object _lock = new();
-    private readonly List<Issue> _issues = new();
+    private readonly Action<Issue>? _issueSink;
 
-    /// <summary>Cảnh báo tích luỹ (vd. CLIPPER_AREA_GUARD).</summary>
-    public IReadOnlyList<Issue> Issues
-    {
-        get { lock (_lock) return _issues.ToArray(); }
-    }
+    public Clipper2Kernel() { }
 
-    public void ClearIssues()
-    {
-        lock (_lock) _issues.Clear();
-    }
-
-    private void AddIssue(Issue i)
-    {
-        lock (_lock) _issues.Add(i);
-    }
+    /// <summary>
+    /// <paramref name="issueSink"/> nhận cảnh báo (vd. CLIPPER_AREA_GUARD) khi gọi qua <see cref="IGeometryKernel.Boolean"/>.
+    /// Kernel KHÔNG giữ trạng thái đổi được: an toàn dùng chung (singleton) giữa nhiều luồng; người gọi muốn Issue theo từng phép
+    /// toán thì dùng <see cref="BooleanChecked"/>.
+    /// </summary>
+    public Clipper2Kernel(Action<Issue> issueSink) { _issueSink = issueSink; }
 
     // ------------------------------------------------------------------ chuyển đổi
 
@@ -174,6 +168,15 @@ public class Clipper2Kernel : IGeometryKernel
 
     public IReadOnlyList<Region> Boolean(BoolOp op, IReadOnlyList<Region> a, IReadOnlyList<Region> b)
     {
+        var res = BooleanChecked(op, a, b);
+        if (_issueSink != null) foreach (var i in res.Issues) _issueSink(i);
+        return res.Regions;
+    }
+
+    /// <summary>Boolean kèm danh sách Issue của chính phép toán này (không qua trạng thái dùng chung).</summary>
+    public BooleanResult BooleanChecked(BoolOp op, IReadOnlyList<Region> a, IReadOnlyList<Region> b)
+    {
+        var issues = new List<Issue>();
         var sp = RegionsToPaths(a);
         var cp = RegionsToPaths(b);
         var type = op switch
@@ -192,13 +195,13 @@ public class Clipper2Kernel : IGeometryKernel
             double areaR = TreeArea(tree);
             if (!AreaGuardOk(areaA, areaI, areaR))
             {
-                AddIssue(new Issue(Severity.Warning, "CLIPPER_AREA_GUARD",
+                issues.Add(new Issue(Severity.Warning, "CLIPPER_AREA_GUARD",
                     $"Phép trừ hình học Clipper2 sai diện tích (A={areaA / (Scale * Scale):F3}, A∩B={areaI / (Scale * Scale):F3}, " +
                     $"kết quả={areaR / (Scale * Scale):F3}); đã tính lại bằng giao với phần bù."));
                 tree = DifferenceViaComplement(sp, cp);
             }
         }
-        return FromTree(tree, LayerOf(a));
+        return new BooleanResult(FromTree(tree, LayerOf(a)), issues);
     }
 
     /// <summary>|A − A∩B − A(kết quả)| ≤ 1e-6·A.</summary>

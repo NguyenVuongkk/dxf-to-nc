@@ -160,9 +160,9 @@ public class Clipper2KernelTests
         var k = new BuggyKernel();
         var a = k.BuildRegions(new[] { Rect("a", 0, 0, 100, 60) });
         var b = k.BuildRegions(new[] { Rect("b", 60, -10, 120, 70) });
-        var d = k.Boolean(BoolOp.Difference, a, b);
-        Assert.Equal(60 * 60, k.Area(d), 2);
-        var issue = Assert.Single(k.Issues);
+        var res = k.BooleanChecked(BoolOp.Difference, a, b);
+        Assert.Equal(60 * 60, k.Area(res.Regions), 2);
+        var issue = Assert.Single(res.Issues);
         Assert.Equal("CLIPPER_AREA_GUARD", issue.Code);
         Assert.Equal(Severity.Warning, issue.Severity);
     }
