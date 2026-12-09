@@ -15,6 +15,9 @@ public class Clipper2Kernel : IGeometryKernel
     public const double Scale = 10000.0;
     public const double AreaGuardRelTol = 1e-6;
 
+    /// <summary>Dung sai làm phẳng/cung offset trong kernel: mịn hơn Tol.Flatten để quỹ đạo lệch &lt; 0.0005 mm so với lý thuyết.</summary>
+    public const double KernelFlatten = 0.0002;
+
     private readonly object _lock = new();
     private readonly List<Issue> _issues = new();
 
@@ -38,7 +41,7 @@ public class Clipper2Kernel : IGeometryKernel
 
     private static Path64 ToPath(Contour c)
     {
-        var pts = ContourOps.Flatten(c, Tol.Flatten);
+        var pts = ContourOps.Flatten(c, KernelFlatten);
         if (pts.Count > 1 && GeoMath.Dist(pts[0], pts[^1]) <= Tol.Chain) pts.RemoveAt(pts.Count - 1);
         var p = new Path64(pts.Count);
         foreach (var q in pts) p.Add(new Point64((long)Math.Round(q.X * Scale), (long)Math.Round(q.Y * Scale)));
@@ -162,7 +165,7 @@ public class Clipper2Kernel : IGeometryKernel
         if (regions.Count == 0) return Array.Empty<Region>();
         if (Math.Abs(delta) < Tol.Eps) return regions;
         var paths = RegionsToPaths(regions);
-        var co = new ClipperOffset(2.0, Tol.Flatten * Scale);
+        var co = new ClipperOffset(2.0, KernelFlatten * Scale);
         co.AddPaths(paths, JoinType.Round, EndType.Polygon);
         var tree = new PolyTree64();
         co.Execute(delta * Scale, tree);
