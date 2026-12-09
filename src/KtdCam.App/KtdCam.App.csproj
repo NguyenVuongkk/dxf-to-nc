@@ -27,6 +27,7 @@
     <ProjectReference Include="..\KtdCam.Planning\KtdCam.Planning.csproj" />
     <ProjectReference Include="..\KtdCam.Post\KtdCam.Post.csproj" />
     <ProjectReference Include="..\KtdCam.Sim\KtdCam.Sim.csproj" />
+    <ProjectReference Include="..\KtdCam.Viewport\KtdCam.Viewport.csproj" />
     <ProjectReference Include="..\KtdCam.ProjectIO\KtdCam.ProjectIO.csproj" />
   </ItemGroup>
 </Project>

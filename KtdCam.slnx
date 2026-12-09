@@ -10,6 +10,7 @@
     <Project Path="src/KtdCam.Rules/KtdCam.Rules.csproj" />
     <Project Path="src/KtdCam.Sim/KtdCam.Sim.csproj" />
     <Project Path="src/KtdCam.Tooling/KtdCam.Tooling.csproj" />
+    <Project Path="src/KtdCam.Viewport/KtdCam.Viewport.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/KtdCam.Core.Tests/KtdCam.Core.Tests.csproj" />
@@ -21,5 +22,6 @@
     <Project Path="tests/KtdCam.Rules.Tests/KtdCam.Rules.Tests.csproj" />
     <Project Path="tests/KtdCam.Sim.Tests/KtdCam.Sim.Tests.csproj" />
     <Project Path="tests/KtdCam.Tooling.Tests/KtdCam.Tooling.Tests.csproj" />
+    <Project Path="tests/KtdCam.Viewport.Tests/KtdCam.Viewport.Tests.csproj" />
   </Folder>
 </Solution>
