@@ -5,5 +5,5 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="..\..\src\KtdCam.Planning\KtdCam.Planning.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="..\..\src\KtdCam.Planning\KtdCam.Planning.csproj" /><ProjectReference Include="..\..\src\KtdCam.Kernel\KtdCam.Kernel.csproj" /></ItemGroup>
 </Project>

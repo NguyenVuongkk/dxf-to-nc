@@ -53,8 +53,12 @@ public sealed record ToolLibrary(IReadOnlyList<Tool> Tools)
     public Tool? Find(int number) => Tools.FirstOrDefault(t => t.Number == number);
 }
 
-/// <summary>Bộ quy tắc tự động KTD (hoàn thiện ở T04).</summary>
-public sealed record RuleSet(IReadOnlyList<double> StandardDepths, double OvercutZ, double LegendFilterMargin, double OutlineSkin, int OutlineTabCount)
+/// <summary>Bộ quy tắc tự động KTD (T04). Các trường sau OutlineTabCount có giá trị mặc định.</summary>
+public sealed record RuleSet(IReadOnlyList<double> StandardDepths, double OvercutZ, double LegendFilterMargin, double OutlineSkin, int OutlineTabCount,
+    double DrillMatchTol = 0.02, double PocketStepoverPct = 45, double WidthFactor = 0.8, double OutlineMaxDia = 6,
+    double FaceAllowance = 0.2, double Rpm = 8000, double FeedXY = 800, double FeedZ = 300, double ClearanceZ = 50, double RetractZ = 5,
+    double StepDownPerDia = 0.3, double FpcStockXY = 0.1, double FpcStockZ = 0.03, double TabWidth = 3, double TabHeight = 0.5,
+    double LocatingTol = 0.03)
 {
     public static RuleSet Default { get; } = new(new[] { 0.3, 0.5, 0.8, 1.0, 1.5, 2.0, 3.0 }, 0.3, 0.0, 0.2, 0);
 }
