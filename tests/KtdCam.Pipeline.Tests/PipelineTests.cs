@@ -59,11 +59,35 @@ public class PipelineTests
     [Fact]
     public void ThieuChienLuoc_BaoLoi_VaChanXuat()
     {
-        var pipe = Pipe();
-        var job = pipe.Plan(Sample(), In, Tools, Rules with { FaceAllowance = 0.2 });     // có Facing, chưa có chiến lược (T09)
+        var sp = new ServiceCollection().AddKtdCam().BuildServiceProvider();
+        var withoutFacing = sp.GetServices<IToolpathStrategy>().Where(s => s.Kind != OpKind.Facing);
+        var pipe = new CamPipeline(
+            sp.GetRequiredService<IAutoPlanner>(),
+            sp.GetRequiredService<ISetupTransform>(),
+            withoutFacing,
+            sp.GetRequiredService<IPostProcessor>(),
+            sp.GetRequiredService<IGcodeValidator>(),
+            sp.GetService<ISimulator>());
+        var job = pipe.Plan(Sample(), In, Tools, Rules with { FaceAllowance = 0.2 });     // có Facing nhưng cố ý bỏ chiến lược Facing
         var r = pipe.Generate(job, Tools, M);
         Assert.Contains(r.Issues, i => i.Code == "NO_STRATEGY" && i.Severity == Severity.Error);
         Assert.False(r.CanExport);
+    }
+
+    [Fact]
+    public void DayDu7ChienLuoc_CoFacing_XuatThanhCong()
+    {
+        var sp = new ServiceCollection().AddKtdCam().BuildServiceProvider();
+        var kinds = sp.GetServices<IToolpathStrategy>().Select(s => s.Kind).ToHashSet();
+        Assert.Equal(7, kinds.Count);
+        foreach (OpKind k in Enum.GetValues<OpKind>()) Assert.Contains(k, kinds);
+
+        var pipe = sp.GetRequiredService<CamPipeline>();
+        var job = pipe.Plan(Sample(), In, Tools, Rules with { FaceAllowance = 0.2 });
+        var r = pipe.Generate(job, Tools, M);
+        Assert.DoesNotContain(r.Issues, i => i.Severity == Severity.Error);
+        Assert.True(r.CanExport);
+        Assert.True(r.EstimatedSeconds is > 0);
     }
 
     [Fact]

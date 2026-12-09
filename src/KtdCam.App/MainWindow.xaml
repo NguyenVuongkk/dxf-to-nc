@@ -13,7 +13,8 @@
     <DockPanel>
         <!-- Thanh công cụ -->
         <ToolBar DockPanel.Dock="Top">
-            <Button Content="Mở…" Command="{Binding OpenCommand}"/>
+            <Button Content="Mở DXF…" Command="{Binding OpenDxfCommand}" FontWeight="SemiBold"/>
+            <Button Content="Mở dự án…" Command="{Binding OpenCommand}"/>
             <Button Content="Lưu…" Command="{Binding SaveCommand}"/>
             <Separator/>
             <Button Content="Hoàn tác" Command="{Binding UndoCommand}"/>

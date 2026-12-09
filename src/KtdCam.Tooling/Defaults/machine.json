@@ -1,0 +1,12 @@
+{
+  "maxRpm": 12000,
+  "maxFeed": 5000,
+  "rapidXY": 24000,
+  "rapidZ": 15000,
+  "accelMmS2": 800,
+  "safeZ": 50.0,
+  "decimals": 3,
+  "arcsAsIJ": true,
+  "maxArcRadius": 5000.0,
+  "toolChangeNeedsZHome": true
+}

@@ -1,18 +1,28 @@
+using System.Security.Cryptography;
 using KtdCam.Core.Abstractions;
 using KtdCam.Core.Geometry;
 using KtdCam.Core.Model;
 using KtdCam.Core.Toolpaths;
+using KtdCam.Dxf;
+using KtdCam.Planning;
 using KtdCam.Sim;
 
 namespace KtdCam.Pipeline;
 
 /// <summary>
-/// Phiên làm việc (T20, không phụ thuộc WPF để test được): giữ CamJob hiện tại, Undo/Redo, gán nguyên công thủ công từ hình đang chọn,
-/// sinh lại toolpath + G-code (<see cref="RegenerateToolpaths"/>), dựng backplot, lưu/mở .ktdcam.
+/// Phiên làm việc (T20, không phụ thuộc WPF để test được): giữ CamJob hiện tại, mở DXF lập trình tự động, Undo/Redo,
+/// gán nguyên công thủ công từ hình đang chọn, sinh lại toolpath + G-code (<see cref="RegenerateToolpaths"/>), dựng backplot, lưu/mở .ktdcam.
 /// </summary>
-public sealed class CamSession(CamPipeline pipeline, IProjectStore store, ISimulator simulator, ToolLibrary tools, MachineConfig machine)
+public sealed class CamSession(
+    CamPipeline pipeline,
+    IProjectStore store,
+    ISimulator simulator,
+    ToolLibrary tools,
+    MachineConfig machine,
+    IDxfImporter? importer = null)
 {
     private readonly UndoRedoHistory<CamJob> _history = new();
+    private readonly IDxfImporter _importer = importer ?? new NetDxfImporter();
 
     public CamJob? Job { get; private set; }
     public ToolLibrary Tools { get; private set; } = tools;
@@ -33,6 +43,25 @@ public sealed class CamSession(CamPipeline pipeline, IProjectStore store, ISimul
         _history.Clear();
         Job = job;
         RegenerateToolpaths();
+    }
+
+    /// <summary>Mở bản vẽ DXF (T03), tự động lập trình (T04) và sinh toàn bộ toolpath + G-code (T20).</summary>
+    public PipelineResult OpenDxf(string dxfPath, JobInput? input = null, RuleSet? rules = null)
+    {
+        var dxf = _importer.Import(dxfPath, NetDxfImporter.CreateDefaultOptions());
+        var jobInput = input ?? new JobInput(dxfPath, 1, "A6061", 0, 5, OriginMode.LowerLeftOf91, FlipAxis.AboutX);
+        var activeRules = rules ?? new RuleSetStore().Load();
+        var job = pipeline.Plan(dxf, jobInput, Tools, activeRules);
+
+        using (var fs = File.OpenRead(dxfPath))
+        {
+            DxfHash = Convert.ToHexString(SHA256.HashData(fs));
+        }
+
+        FilePath = null;
+        _history.Clear();
+        Job = job;
+        return RegenerateToolpaths();
     }
 
     /// <summary>Gán nguyên công thủ công cho các hình đã chọn trên viewport rồi sinh lại toolpath.</summary>

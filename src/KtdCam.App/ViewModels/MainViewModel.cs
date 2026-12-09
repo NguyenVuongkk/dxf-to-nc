@@ -52,6 +52,7 @@ public sealed class MainViewModel : ObservableObject
         _session.Changed += OnSessionChanged;
         _timer.Tick += (_, _) => Tick();
 
+        OpenDxfCommand = new RelayCommand(OpenDxf);
         OpenCommand = new RelayCommand(Open);
         SaveCommand = new RelayCommand(Save, () => _session.Job != null);
         UndoCommand = new RelayCommand(() => { _session.Undo(); Status = "Đã hoàn tác."; }, () => _session.CanUndo);
@@ -68,14 +69,16 @@ public sealed class MainViewModel : ObservableObject
 
     public static MainViewModel Create(IServiceProvider sp)
     {
-        var tools = new ToolLibrary(new[]
-        {
-            new Tool(1, "EM2", ToolType.FlatEndMill, 2, 2, 8), new Tool(2, "EM3", ToolType.FlatEndMill, 3, 2, 10),
-            new Tool(3, "EM6", ToolType.FlatEndMill, 6, 3, 20), new Tool(5, "DR3.4", ToolType.Drill, 3.4, 2, 20),
-        });
-        var session = new CamSession(sp.GetService(typeof(CamPipeline)) as CamPipeline ?? throw new InvalidOperationException("Thiếu CamPipeline trong DI."),
+        var tools = sp.GetService(typeof(ToolLibrary)) as ToolLibrary
+            ?? KtdCam.Tooling.DefaultToolingData.CreateDefaultToolLibrary();
+        var machine = sp.GetService(typeof(MachineConfig)) as MachineConfig ?? DefaultMachine;
+        var session = new CamSession(
+            sp.GetService(typeof(CamPipeline)) as CamPipeline ?? throw new InvalidOperationException("Thiếu CamPipeline trong DI."),
             sp.GetService(typeof(IProjectStore)) as IProjectStore ?? throw new InvalidOperationException("Thiếu IProjectStore trong DI."),
-            sp.GetService(typeof(ISimulator)) as ISimulator ?? throw new InvalidOperationException("Thiếu ISimulator trong DI."), tools, DefaultMachine);
+            sp.GetService(typeof(ISimulator)) as ISimulator ?? throw new InvalidOperationException("Thiếu ISimulator trong DI."),
+            tools,
+            machine,
+            sp.GetService(typeof(IDxfImporter)) as IDxfImporter);
         return new MainViewModel(session, sp.GetService(typeof(ISetupTransform)) as ISetupTransform ?? new SetupTransform());
     }
 
@@ -85,7 +88,10 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<Tool> Tools { get; }
     public ObservableCollection<Issue> Issues { get; } = new();
     public ObservableCollection<Operation> Operations { get; } = new();
-    public IReadOnlyList<OpKind> OpKinds { get; } = new[] { OpKind.PocketOffset, OpKind.Contour, OpKind.Drill, OpKind.Facing };
+    public IReadOnlyList<OpKind> OpKinds { get; } = new[]
+    {
+        OpKind.PocketOffset, OpKind.PocketZigzag, OpKind.Contour, OpKind.Drill, OpKind.HelixBore, OpKind.Facing, OpKind.Chamfer,
+    };
 
     public string ActiveSetup
     {
@@ -138,6 +144,7 @@ public sealed class MainViewModel : ObservableObject
 
     // ---------------------------------------------------------------- lệnh
 
+    public RelayCommand OpenDxfCommand { get; }
     public RelayCommand OpenCommand { get; }
     public RelayCommand SaveCommand { get; }
     public RelayCommand UndoCommand { get; }
@@ -150,6 +157,17 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ExportCommand { get; }
 
     public void SetSelection(IReadOnlyList<string> ids) => Selected = ids;
+
+    private void OpenDxf()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Bản vẽ DXF (*.dxf)|*.dxf", Title = "Mở bản vẽ DXF" };
+        if (dlg.ShowDialog() != true) return;
+        Guard(() =>
+        {
+            var r = _session.OpenDxf(dlg.FileName);
+            Status = $"Đã lập trình {Path.GetFileName(dlg.FileName)}: {r.Programs.Count} chương trình, {r.Issues.Count(i => i.Severity == Severity.Error)} lỗi, {r.Issues.Count(i => i.Severity == Severity.Warning)} cảnh báo.";
+        });
+    }
 
     private void Open()
     {
@@ -190,8 +208,10 @@ public sealed class MainViewModel : ObservableObject
         StrategyParams prm = ManualKind switch
         {
             OpKind.Contour => new ContourParams(ContourSide.Outside, Math.Min(3, tool.Diameter / 2), 0.3, 0, 3, 0.5, false),
-            OpKind.Drill => new DrillParams(DrillCycleType.G83, Math.Max(0.5, tool.Diameter / 2), 0, 0, 100, false),
-            OpKind.Facing => new FacingParams(1, 60, true, 0),
+            OpKind.Drill or OpKind.HelixBore => new DrillParams(DrillCycleType.G83, Math.Max(0.5, tool.Diameter / 2), 0, 0, 100, true),
+            OpKind.Facing => new FacingParams(5, 70, false, 0),
+            OpKind.Chamfer => new ChamferParams(0.5, 0.3),
+            OpKind.PocketZigzag => new PocketParams(50, 0, EntryMode.Ramp, 3, 0, true),
             _ => new PocketParams(45, 0, EntryMode.Helix, 3, 0.4 * tool.Diameter, false),
         };
         Guard(() =>

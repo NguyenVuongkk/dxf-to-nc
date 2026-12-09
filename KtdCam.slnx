@@ -16,6 +16,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/KtdCam.Core.Tests/KtdCam.Core.Tests.csproj" />
     <Project Path="tests/KtdCam.Dxf.Tests/KtdCam.Dxf.Tests.csproj" />
+    <Project Path="tests/KtdCam.Golden.Tests/KtdCam.Golden.Tests.csproj" />
     <Project Path="tests/KtdCam.Kernel.Tests/KtdCam.Kernel.Tests.csproj" />
     <Project Path="tests/KtdCam.Pipeline.Tests/KtdCam.Pipeline.Tests.csproj" />
     <Project Path="tests/KtdCam.Planning.Tests/KtdCam.Planning.Tests.csproj" />
