@@ -24,6 +24,7 @@
     <ProjectReference Include="..\KtdCam.Rules\KtdCam.Rules.csproj" />
     <ProjectReference Include="..\KtdCam.Tooling\KtdCam.Tooling.csproj" />
     <ProjectReference Include="..\KtdCam.Kernel\KtdCam.Kernel.csproj" />
+    <ProjectReference Include="..\KtdCam.Pipeline\KtdCam.Pipeline.csproj" />
     <ProjectReference Include="..\KtdCam.Planning\KtdCam.Planning.csproj" />
     <ProjectReference Include="..\KtdCam.Post\KtdCam.Post.csproj" />
     <ProjectReference Include="..\KtdCam.Sim\KtdCam.Sim.csproj" />

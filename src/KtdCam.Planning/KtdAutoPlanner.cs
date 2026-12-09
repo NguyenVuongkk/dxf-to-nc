@@ -176,7 +176,10 @@ public sealed partial class KtdAutoPlanner(IGeometryKernel kernel) : IAutoPlanne
         {
             var li = Parse(g.Key);
             if (li.Kind == Kind.Other && !IsLocatingName(g.Key))
-                issues.Add(new Issue(Severity.Info, "IGNORED_LAYER", $"Bỏ qua layer \"{g.Key}\" ({g.Count()} đối tượng)."));
+            {
+                issues.Add(new Issue(Severity.Info, "IGNORED_LAYER", $"Bỏ qua layer \"{g.Key}\" ({g.Count()} đối tượng); vẫn hiển thị để gán thủ công."));
+                foreach (var c in g) AddGeo(c);
+            }
         }
 
         // --- facing

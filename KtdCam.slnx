@@ -4,6 +4,7 @@
     <Project Path="src/KtdCam.Core/KtdCam.Core.csproj" />
     <Project Path="src/KtdCam.Dxf/KtdCam.Dxf.csproj" />
     <Project Path="src/KtdCam.Kernel/KtdCam.Kernel.csproj" />
+    <Project Path="src/KtdCam.Pipeline/KtdCam.Pipeline.csproj" />
     <Project Path="src/KtdCam.Planning/KtdCam.Planning.csproj" />
     <Project Path="src/KtdCam.Post/KtdCam.Post.csproj" />
     <Project Path="src/KtdCam.ProjectIO/KtdCam.ProjectIO.csproj" />
@@ -16,6 +17,7 @@
     <Project Path="tests/KtdCam.Core.Tests/KtdCam.Core.Tests.csproj" />
     <Project Path="tests/KtdCam.Dxf.Tests/KtdCam.Dxf.Tests.csproj" />
     <Project Path="tests/KtdCam.Kernel.Tests/KtdCam.Kernel.Tests.csproj" />
+    <Project Path="tests/KtdCam.Pipeline.Tests/KtdCam.Pipeline.Tests.csproj" />
     <Project Path="tests/KtdCam.Planning.Tests/KtdCam.Planning.Tests.csproj" />
     <Project Path="tests/KtdCam.Post.Tests/KtdCam.Post.Tests.csproj" />
     <Project Path="tests/KtdCam.ProjectIO.Tests/KtdCam.ProjectIO.Tests.csproj" />

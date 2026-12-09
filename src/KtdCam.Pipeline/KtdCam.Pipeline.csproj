@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <ProjectReference Include="..\KtdCam.Core\KtdCam.Core.csproj" />
+    <ProjectReference Include="..\KtdCam.Kernel\KtdCam.Kernel.csproj" />
+    <ProjectReference Include="..\KtdCam.Planning\KtdCam.Planning.csproj" />
+    <ProjectReference Include="..\KtdCam.Post\KtdCam.Post.csproj" />
+  </ItemGroup>
+</Project>
